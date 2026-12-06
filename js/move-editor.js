@@ -9,7 +9,12 @@ export function createMoveEditor({ editor, getTasks, move }) {
     if (!validDate(day.value)) return;
     getTasks(day.value, day.value).filter(task => !task.skipped && taskKey(task) !== taskKey(current)).forEach(task => before.add(new Option(`Before ${task.task}`, taskKey(task))));
   }
-  function close() { editor.close(); if (source?.isConnected) source.focus(); else document.getElementById('weekHeading').focus(); }
+  function close() {
+    const top = window.scrollY;
+    editor.close();
+    (source?.isConnected ? source : document.getElementById('weekHeading')).focus({ preventScroll:true });
+    if (window.scrollY !== top) window.scrollTo({ top, behavior:'instant' });
+  }
   day.addEventListener('change', options);
   editor.querySelector('[data-cancel]').addEventListener('click', close);
   editor.addEventListener('cancel', event => { event.preventDefault(); if (!busy) close(); });

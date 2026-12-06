@@ -766,7 +766,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   <section id="weekView" class="week-view" aria-labelledby="weekHeading" hidden>
     <div class="week-top"><div class="week-heading-group"><span class="week-eyebrow">YOUR WEEKLY PLANNER</span><h1 id="weekHeading" tabindex="-1">This Week</h1></div><button id="currentWeek" class="week-today">Current week</button></div>
     <div class="week-toolbar"><button id="previousWeek" class="week-arrow" aria-label="Previous week">‹</button><span id="weekRange" aria-live="polite"></span><button id="nextWeek" class="week-arrow" aria-label="Next week">›</button></div>
-    <div class="week-tools"><a href="#routines">Manage routines</a><a href="#meals">Meals</a><a id="comingLink" href="#coming">Coming Up</a><a id="remindersLink" href="#reminders">Reminders</a><a href="./weekly-review.html">Weekly Review</a><label id="skippedControl" hidden><input id="includeSkipped" type="checkbox"> Show skipped</label></div>
+    <div class="week-tools"><a href="#routines">Manage routines</a><a href="#meals">Meals</a><a id="comingLink" href="#coming">Coming Up</a><a id="remindersLink" href="#reminders">Reminders</a><label id="skippedControl" hidden><input id="includeSkipped" type="checkbox"> Show skipped</label></div>
     <p id="extrasNotice" class="editor-hint" hidden>Routines and saved ordering are not available yet. Your existing tasks still work. <button id="retryExtras" class="text-button">Try again</button></p>
     <p id="weekMealsNotice" class="editor-hint" role="status" hidden></p>
     <p id="weekComingNotice" class="editor-hint" role="status" hidden></p>
@@ -827,7 +827,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
       <summary>iPhone notifications</summary>
       <p class="editor-hint">Receive a private, generic alert when a reminder becomes due, even with the app closed. New devices receive future reminders only. Repeating reminders advance when you dismiss the current occurrence.</p>
       <p data-push-status role="status" aria-live="polite"></p>
-      <div class="coming-actions"><button type="button" class="primary" data-push-enable>Enable Notifications</button><button type="button" class="text-button" data-push-disable disabled>Disable for this device</button><button type="button" class="text-button" data-push-test disabled>Send Test Notification</button><button type="button" class="text-button" data-push-review-test disabled>Test Weekly Review Notification</button><button type="button" class="text-button" data-push-refresh>Refresh notification settings</button></div>
+      <div class="coming-actions"><button type="button" class="primary" data-push-enable>Enable Notifications</button><button type="button" class="text-button" data-push-disable disabled>Disable for this device</button><button type="button" class="text-button" data-push-test disabled>Send Test Notification</button><button type="button" class="text-button" data-push-refresh>Refresh notification settings</button></div>
       <p class="editor-hint" data-push-error role="status" aria-live="polite"></p>
     </details>
     <div class="coming-feedback"><p id="reminderStatus" class="editor-hint" role="status" aria-live="polite"></p></div><p id="reminderError" class="editor-error" role="alert"></p><button id="reminderSignIn" class="primary">Sign in for reminders</button>
@@ -974,12 +974,12 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   <div class="coming-date-fields"><div><label for="comingStartInput">Date (optional)</label><input id="comingStartInput" name="start_date" type="date"></div><div data-coming-end><label for="comingEndInput">End date (optional)</label><input id="comingEndInput" name="end_date" type="date"></div></div>
   <label class="coming-all-day" data-coming-all-day><input name="all_day" type="checkbox" checked>All day</label><div><label for="comingTimeInput">Start time</label><input id="comingTimeInput" name="start_time" type="time"></div><p id="comingDateHint" class="editor-hint"></p>
   <div data-coming-repeat hidden><label for="comingRepeatInput">Repeat</label><select id="comingRepeatInput" name="repeat_rule"><option value="never">Never</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></div>
-  <div data-coming-reminder-choice hidden><label for="comingReminderChoice">Remind me (notification scheduling coming in step 3)</label><select id="comingReminderChoice" name="reminder_schedule"><option value="none">No reminder</option><option value="day">On the day</option><option value="before1">1 day before</option><option value="before7">1 week before</option><option value="both">1 week before and on the day</option></select><p class="editor-hint">Your preference will be saved now. Recurring notifications are not active until step 3.</p></div>
+  <div data-coming-reminder-choice hidden><label for="comingReminderChoice">Remind me</label><select id="comingReminderChoice" name="reminder_schedule"><option value="none">No reminder</option><option value="day">On the day</option><option value="before1">1 day before</option><option value="before7">1 week before</option><option value="both">1 week before and on the day</option><option value="before7and1">1 week and 1 day before</option></select><p class="editor-hint">Event reminders are sent at 9 am UK time when notifications are enabled.</p></div>
   <div><label for="comingNotesInput">Notes (optional)</label><textarea id="comingNotesInput" name="notes" maxlength="5000" rows="3"></textarea></div>
   <label class="reminder-invite"><input type="checkbox" data-set-reminder>Also set / edit a reminder</label><div class="editor-actions"><button type="submit" class="primary">Save plan</button><button type="button" class="editor-cancel" data-cancel>Cancel</button><button type="button" class="delete" data-coming-delete hidden>Delete plan</button></div>
 </form></dialog>
 <script type="module">
-  import { createComingView } from "./js/coming-view.js?v=20261110-record-link";
+  import { createComingView } from "./js/coming-view.js?v=phase1";
   import { createComingRepository } from "./js/coming-repository.js?v=20261026-coming";
   import { createSourceView } from "./js/source-view.js?v=20261026-uploads";
   import { createSourceRepository } from "./js/source-repository.js?v=20261026-uploads";
@@ -988,7 +988,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createProjectRepository } from "./js/project-repository.js?v=20261026-projects";
   import { projectRoute, readProjectRoute } from "./js/project-core.js?v=20261026-projects";
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-  import { createPushSettings } from "./js/push-settings.js?v=20261030-review-test";
+  import { createPushSettings } from "./js/push-settings.js?v=phase1";
   import { createReminderRepository } from "./js/reminder-repository.js?v=20261026-reminders";
   import { createReminderView } from "./js/reminder-view.js?v=20261110-record-link";
   import { createTaskRepository } from "./js/task-repository.js";
@@ -999,7 +999,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createRoutineRepository } from "./js/routine-repository.js";
   import { createRoutinesView } from "./js/routines-view.js?v=20261026-datefix";
   import { weekTasks, taskKey } from "./js/recurrence.js?v=20261026-datefix";
-  import { createWeeklyPlanner } from "./js/weekly-planner.js?v=20261110-today3";
+  import { createWeeklyPlanner } from "./js/weekly-planner.js?v=phase1";
   import { createTaskDetailRepository } from "./js/task-detail-repository.js?v=20261028-library1";
   const supabase = createClient("https://rilqlmsojlplbaoxkztc.supabase.co", "sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627");
   const repository = createTaskRepository(supabase);
@@ -1402,6 +1402,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     location.hash = '#reminders';
   }
   navigator.serviceWorker?.addEventListener('message', event => {
+    if (event.data?.type === 'HQ_OPEN_COMING' && !document.querySelector('dialog[open]')) location.hash = '#coming';
     if (event.data?.type === 'HQ_OPEN_REMINDERS') openPushReminder(event.data.occurrenceId);
   });
   const pushTarget = new URL(location.href).searchParams.get('reminder');

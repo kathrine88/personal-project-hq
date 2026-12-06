@@ -6,7 +6,8 @@ import {createComingRepository} from '../js/coming-repository.js';
 const id='00000000-0000-4000-8000-000000000001';
 const event=(patch={})=>({id,kind:'event',title:'A plan',notes:'',start_date:'2026-11-08',end_date:null,start_time:null,all_day:true,...patch});
 test('events and to-dos validate optional dates/times, inclusive ranges, notes and explicit type',()=>{
- assert.deepEqual(comingValues({kind:'event',title:' Someday ',all_day:true}),{kind:'event',title:'Someday',notes:'',start_date:null,end_date:null,start_time:null,all_day:true});
+ assert.deepEqual(comingValues({kind:'event',title:' Someday ',all_day:true}),{kind:'event',title:'Someday',notes:'',start_date:null,end_date:null,start_time:null,all_day:true,repeat_rule:'never',reminder_schedule:'none'});
+ assert.equal(comingValues({kind:'event',title:'Birthday',all_day:true,start_date:'2026-12-25',repeat_rule:'yearly',reminder_schedule:'before7and1'}).reminder_schedule,'before7and1');
  const todo=comingValues({kind:'todo',title:'Book a slot',start_date:'2026-11-08',start_time:'09:30'});assert.equal(todo.all_day,false);assert.equal(todo.start_time,'09:30');assert.equal(todo.end_date,null);
  const range=comingValues({kind:'event',title:'Holiday',start_date:'2026-11-09',end_date:'2026-11-13',all_day:true});assert.equal(range.end_date,'2026-11-13');
  for(const input of [{kind:'other',title:'x'},{kind:'event',title:''},{kind:'todo',title:'x'.repeat(501)},{kind:'event',title:'x',start_date:'2026-02-29'},{kind:'event',title:'x',start_date:'2026-11-10',end_date:'2026-11-09'},{kind:'event',title:'x',end_date:'2026-11-09'},{kind:'event',title:'x',start_date:'2026-11-09',all_day:false,start_time:'24:00'},{kind:'todo',title:'x',notes:'x'.repeat(5001)}])assert.throws(()=>comingValues(input));

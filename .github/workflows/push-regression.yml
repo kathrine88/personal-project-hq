@@ -8,6 +8,9 @@ on:
       - 'js/push-settings.js'
       - 'tests/push*.test.mjs'
       - 'tests/push-db-fixture.mjs'
+      - 'tests/phase-one.test.mjs'
+      - 'js/roadmap-week.js'
+      - 'supabase/functions/google-health-auth/**'
       - '.github/workflows/push-regression.yml'
 permissions:
   contents: read
@@ -25,4 +28,4 @@ jobs:
       - name: Reproduce original SQL bug and verify repaired RPCs and handler
         run: |
           export PGLITE_MODULE="file://$RUNNER_TEMP/push-test/node_modules/@electric-sql/pglite/dist/index.js"
-          node --test tests/push-database.test.mjs tests/push-automatic.test.mjs tests/push.test.mjs
+          node --test tests/push-database.test.mjs tests/push-automatic.test.mjs tests/push.test.mjs tests/phase-one.test.mjs
