@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/PROJECTS_PHASE_2.sql'
+      - 'docs/PROJECTS_ROADMAP_TASK_IDENTITY.sql'
       - 'index.html'
       - 'js/project-*.js'
       - 'js/project-*.css'
