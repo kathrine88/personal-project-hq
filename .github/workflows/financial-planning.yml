@@ -1,0 +1,27 @@
+name: Financial planning regression
+on:
+  pull_request:
+    paths:
+      - 'docs/MONEY_PHASE_3.sql'
+      - 'js/finance*'
+      - 'js/debt-page.js'
+      - 'js/money-*.js'
+      - 'tests/finance*'
+      - '.github/workflows/financial-planning.yml'
+permissions:
+  contents: read
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install local test dependencies
+        run: npm install --prefix "$RUNNER_TEMP/hq-workspace" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - name: Test accounting and isolated Money migration
+        run: |
+          export PGLITE_MODULE="file://$RUNNER_TEMP/hq-workspace/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test tests/finance.test.mjs tests/money.test.mjs

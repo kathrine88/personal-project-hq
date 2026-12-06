@@ -17,7 +17,7 @@ export function createEditorialDashboard({root,client,projects,getTasks,getWeekT
    client.from('hq_money_purchases').select('project,status,actual_pence,estimated_pence'),
    client.from('hq_money_daily').select('amount_pence'),
    client.from('hq_debt_accounts').select('id,kind,opening_pence'),
-   client.from('hq_debt_entries').select('account_id,kind,amount_pence'),
+   client.from('hq_debt_entries').select('account_id,kind,amount_pence,adjustment_decrease'),
    client.from('hq_wellbeing_checkins').select('checkin_date,mood,sleep_minutes').gte('checkin_date',since).lte('checkin_date',iso).order('checkin_date',{ascending:false}),
    client.from('hq_fitness_sessions').select('scheduled_date,status').gte('scheduled_date',since).lte('scheduled_date',iso)
   ]);
@@ -52,8 +52,8 @@ export function createEditorialDashboard({root,client,projects,getTasks,getWeekT
   const targetPercent=target>0?Math.min(100,Math.max(0,Math.round(saved/target*100))):0;
   const next=coming.data?.[0];
   const debtList=debts.data||[],debtLog=debtEntries.data||[];
-  const remainingDebt=debtList.reduce((sum,a)=>sum+Math.max(0,Number(a.opening_pence)+debtLog.filter(x=>x.account_id===a.id).reduce((n,x)=>n+(x.kind==='payment'?-1:1)*Number(x.amount_pence),0)),0);
-  const debtParts=['credit_card','overdraft'].map(kind=>{const group=debtList.filter(a=>a.kind===kind);const original=group.reduce((n,a)=>n+Number(a.opening_pence),0);const remaining=group.reduce((n,a)=>n+Math.max(0,Number(a.opening_pence)+debtLog.filter(x=>x.account_id===a.id).reduce((m,x)=>m+(x.kind==='payment'?-1:1)*Number(x.amount_pence),0)),0);const percent=original?Math.min(100,Math.max(0,Math.round((original-remaining)/original*100))):0;return {kind,label:kind==='credit_card'?'Credit card':'Overdraft',original,remaining,percent};});
+  const remainingDebt=debtList.reduce((sum,a)=>sum+Math.max(0,Number(a.opening_pence)+debtLog.filter(x=>x.account_id===a.id).reduce((n,x)=>n+(x.kind==='payment'||x.adjustment_decrease?-1:1)*Number(x.amount_pence),0)),0);
+  const debtParts=['credit_card','overdraft'].map(kind=>{const group=debtList.filter(a=>a.kind===kind);const original=group.reduce((n,a)=>n+Number(a.opening_pence),0);const remaining=group.reduce((n,a)=>n+Math.max(0,Number(a.opening_pence)+debtLog.filter(x=>x.account_id===a.id).reduce((m,x)=>m+(x.kind==='payment'||x.adjustment_decrease?-1:1)*Number(x.amount_pence),0)),0);const percent=original?Math.min(100,Math.max(0,Math.round((original-remaining)/original*100))):0;return {kind,label:kind==='credit_card'?'Credit card':'Overdraft',original,remaining,percent};});
   const debtMarkup=debtList.length?'<span class="hq-kicker">DEBT FREEDOM</span><div class="hq-debt-grid">'+debtParts.map(d=>'<div class="hq-debt-part"><span class="hq-debt-label">'+d.label+'</span><strong>'+money(d.remaining)+'</strong><div class="hq-bar"><i style="width:'+d.percent+'%"></i></div><span class="hq-sub">'+(d.original?d.percent+'% paid off':'Not set up')+'</span></div>').join('')+'</div>':'<span class="hq-kicker">DEBT FREEDOM</span><strong>Start your repayment plan</strong><span class="hq-sub">Credit card & overdraft</span>';
   root.innerHTML = `
   <div class="hq-head"><span class="hq-kicker">PERSONAL PROJECT HQ</span><h1>Your Space</h1><p>${safe(date(today))} · Your life, at a glance.</p></div>

@@ -1,0 +1,12 @@
+.finance-panel,.finance-dialog{background:#faf5ed;color:#294536;border:1px solid #d8c8b6;border-radius:15px;padding:14px;margin:12px 0}
+.finance-panel h2,.finance-panel h3,.finance-dialog h2{font-family:Georgia,serif;font-weight:500}
+.finance-panel .money-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr))}
+.finance-item{padding:11px 0;border-top:1px solid #e2d5c5;overflow-wrap:anywhere}
+.finance-item h3,.finance-item p{margin:4px 0}
+.finance-panel .text-button{display:inline-flex;align-items:center;min-height:44px;margin-right:9px}
+.finance-list{padding-left:20px;overflow-wrap:anywhere}
+.finance-list li{margin-block:6px}
+.finance-panel input,.finance-dialog input,.finance-dialog select{max-width:100%;min-height:44px;font-size:16px}
+.finance-dialog{margin:auto;width:min(93vw,30rem);max-height:85dvh;overflow:auto}
+.finance-dialog form,.finance-dialog label{display:grid;gap:7px}
+.finance-dialog form{gap:12px}
