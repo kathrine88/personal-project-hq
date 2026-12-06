@@ -744,7 +744,8 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
  #weekView .week-day>h3 .wellbeing-day-button svg{width:11px!important;height:11px!important}
  #weekView .week-day{padding-top:6px!important;padding-bottom:6px!important}
 }
-</style></head>
+</style>  <link rel="stylesheet" href="./js/project-workspace.css?v=phase2">
+</head>
 <body>
 <main>
   <header class="masthead">
@@ -761,6 +762,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   <section aria-labelledby="projectsHeading">
     <h2 id="projectsHeading" class="sr-only">Your projects</h2>
     <div class="project-grid" id="projectGrid"></div>
+    <details id="archivedProjects" hidden><summary>Archived projects</summary><div id="archivedProjectGrid" class="project-grid"></div></details>
   </section>
   </div>
   <section id="weekView" class="week-view" aria-labelledby="weekHeading" hidden>
@@ -797,9 +799,10 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   </section>
   <section id="projectView" aria-labelledby="projectHeading" hidden>
     <nav class="project-nav" aria-label="Project navigation"><a class="text-button" href="#projects">All projects</a><button id="projectTasks" class="text-button">Project tasks</button></nav>
-    <header class="project-feature"><img id="projectPhoto" alt="" width="800" height="600"><div class="project-feature-copy"><p id="projectEyebrow"></p><h1 id="projectHeading" tabindex="-1"></h1><div id="projectOverall" hidden></div></div></header>
+    <header class="project-feature"><img id="projectPhoto" alt="" width="800" height="600"><div class="project-feature-copy"><p id="projectEyebrow"></p><h1 id="projectHeading" tabindex="-1"></h1><div id="projectOverall" hidden></div><div id="projectWorkspaceOverall" hidden></div></div></header>
     <div class="project-feedback"><p id="projectStatus" class="editor-hint" role="status" aria-live="polite"></p><button id="projectReload" class="text-button" hidden>Reload project</button></div><p id="projectError" class="editor-error" role="alert"></p>
     <div class="project-section-actions"><button id="projectSignIn" class="primary">Sign in to plan</button></div>
+    <section id="projectWorkspace" aria-label="Project workspace"></section>
     <section id="projectOverview" aria-labelledby="projectSubsectionsHeading"><a id="projectLibrary" class="project-library-entry"><span><strong>Source Library</strong><small>Links, notes, images &amp; files for this project</small></span><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 18 18 6M6 6h12v12"/></svg></a><div class="project-section-top"><h2 id="projectSubsectionsHeading">Subsections</h2><button id="projectAddSection" class="primary" data-project-focus="add-section" disabled>+ Subsection</button></div><p id="projectEmpty" class="editor-hint" hidden>No subsections yet. Add one to start shaping this project.</p><ul id="projectSectionCards" class="project-section-cards" aria-label="Project subsections"></ul></section>
     <section id="projectSectionPage" hidden><a id="projectBack" class="text-button">Back to project</a><p id="projectSectionMissing" class="editor-hint" hidden>This subsection is no longer here. Return to the project to see your current subsections.</p><div id="projectSectionContent" hidden>
       <div class="project-section-top"><h2 id="projectSectionHeading" tabindex="-1"></h2><div class="project-section-actions"><button id="projectRenameSection" class="project-control">Rename</button><button id="projectDeleteSection" class="project-control">Delete subsection</button></div></div><div id="projectSectionProgress"></div>
@@ -877,7 +880,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     </section>
     <section data-money-panel="purchases" aria-labelledby="purchaseListHeading" hidden>
       <div class="money-section-top"><h2 id="purchaseListHeading">Master Purchase List</h2><button class="primary" data-new-money="purchases">+ Purchase</button></div>
-      <div class="money-filters"><div><label for="moneyProjectFilter">Project</label><select id="moneyProjectFilter"><option value="">All projects</option></select></div><div><label for="moneyStatusFilter">Status</label><select id="moneyStatusFilter"><option value="">All statuses</option><option value="planned">Planned</option><option value="purchased">Purchased</option></select></div></div>
+      <div class="money-filters"><div><label for="moneyProjectFilter">Project</label><select id="moneyProjectFilter"><option value="">All projects</option></select></div><div><label for="moneyStatusFilter">Status</label><select id="moneyStatusFilter"><option value="">All statuses</option><option value="planned">Planned</option><option value="purchased">Purchased</option><option value="owned">Already owned</option><option value="deferred">Deferred</option><option value="cancelled">Cancelled</option></select></div></div>
       <ul id="moneyPurchaseRows" class="money-list" aria-label="Master purchases"></ul><p id="moneyPurchasesEmpty" class="editor-hint" hidden>No purchases in this view yet.</p>
     </section>
   </section>
@@ -984,16 +987,18 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createSourceView } from "./js/source-view.js?v=20261026-uploads";
   import { createSourceRepository } from "./js/source-repository.js?v=20261026-uploads";
   import { readLibraryRoute } from "./js/source-core.js?v=20261026-uploads";
-  import { createProjectView } from "./js/project-view.js?v=20261031-fitness-tile-style";
+  import { createProjectView } from "./js/project-view.js?v=phase2";
   import { createProjectRepository } from "./js/project-repository.js?v=20261026-projects";
-  import { projectRoute, readProjectRoute } from "./js/project-core.js?v=20261026-projects";
+  import { projectRoute, readProjectRoute } from "./js/project-core.js?v=phase2";
+  import { createWorkspaceRepository } from "./js/project-workspace-repository.js?v=phase2";
+  import { createProjectWorkspace } from "./js/project-workspace-view.js?v=phase2";
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
   import { createPushSettings } from "./js/push-settings.js?v=phase1";
   import { createReminderRepository } from "./js/reminder-repository.js?v=20261026-reminders";
   import { createReminderView } from "./js/reminder-view.js?v=20261110-record-link";
   import { createTaskRepository } from "./js/task-repository.js";
-  import { createMoneyRepository } from "./js/money-repository.js?v=20261026-money";
-  import { createMoneyView } from "./js/money-view.js?v=20261110-record-link";
+  import { createMoneyRepository } from "./js/money-repository.js?v=phase2";
+  import { createMoneyView } from "./js/money-view.js?v=phase2";
   import { createMealRepository } from "./js/meal-repository.js?v=20261026-meals";
   import { createMealPlanner } from "./js/meal-planner.js?v=20261026-tableheader";
   import { createRoutineRepository } from "./js/routine-repository.js";
@@ -1180,8 +1185,43 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     mealsChanged:week => { if (planner.getWeek() === week) planner.render(); }
   });
   $("backFromMeals").addEventListener('click', () => planner.setWeek(mealPlanner.getWeek()));
-  const moneyView = createMoneyView({root:$("moneyView"),editor:$("moneyEditor"),repository:createMoneyRepository(supabase),isSignedIn:() => signedIn,signIn});
-  const projectView = createProjectView({root:$("projectView"), editor:$("projectEditor"), projects, repository:createProjectRepository(supabase), moneyRepository:createMoneyRepository(supabase), isSignedIn:() => signedIn, signIn, getPlannerTasks:() => items, taskDetailsRepository:createTaskDetailRepository(supabase), reloadPlannerTasks:()=>loadTasks(), wellbeingRepository, weightRepository, workoutRepository, goalsRepository, openTasks:project => {
+  const moneyRepository = createMoneyRepository(supabase);
+  const projectRepository = createProjectRepository(supabase);
+  const workspaceRepository = createWorkspaceRepository(supabase,projectRepository,moneyRepository);
+  let archivedProjects = new Set(), archiveRequest = 0;
+  function arrangeProjectCards() {
+    for (const project of projects) {
+      const card = [...document.querySelectorAll('.project[data-project]')].find(node=>node.dataset.project===project.value);
+      if (card) $(archivedProjects.has(project.value)?'archivedProjectGrid':'projectGrid').append(card);
+    }
+    $('archivedProjects').hidden = !archivedProjects.size;
+  }
+  async function refreshArchivedProjects() {
+    const request = ++archiveRequest;
+    if (!signedIn) {
+      archivedProjects.clear();
+      arrangeProjectCards();
+      return;
+    }
+    try {
+      const values=await workspaceRepository.archived();
+      if (request!==archiveRequest || !signedIn) return;
+      archivedProjects = new Set(values);
+      arrangeProjectCards();
+      renderTasks();
+    } catch { /* Projects remain accessible when the workspace migration is unavailable. */ }
+  }
+  const workspace = createProjectWorkspace({
+    host:$('projectWorkspace'),overall:$('projectWorkspaceOverall'),repository:workspaceRepository,
+    isSignedIn:()=>signedIn,onSaved:()=>loadTasks(),onArchive:()=>void refreshArchivedProjects(),
+    onAvailable:available=>$('projectView').classList.toggle('workspace-modern',available),
+    openLegacy:()=>{const current=readProjectRoute(location.hash);if(current)location.hash=projectRoute(current.project,'details');}
+  });
+  window.addEventListener('pageshow',()=>{void workspace.refresh();});
+  setInterval(()=>{if (!document.hidden && !$('projectView').hidden) void workspace.refresh();},45000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void workspace.refresh();});
+  const moneyView = createMoneyView({root:$("moneyView"),editor:$("moneyEditor"),repository:moneyRepository,isSignedIn:() => signedIn,signIn});
+  const projectView = createProjectView({root:$("projectView"), editor:$("projectEditor"), projects, repository:projectRepository, moneyRepository, archivePhase:(project,phase)=>workspaceRepository.phase(project,phase,'archive',true), isSignedIn:() => signedIn, signIn, getPlannerTasks:() => items, taskDetailsRepository:createTaskDetailRepository(supabase), reloadPlannerTasks:()=>loadTasks(), wellbeingRepository, weightRepository, workoutRepository, goalsRepository, openTasks:project => {
     selected = project; $("newProject").value = project; updateSelection(); renderTasks();
     $("taskPanel").hidden = false; $("taskPanel").open = true;
     $(signedIn ? "taskHeading" : "email").focus();
@@ -1225,7 +1265,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
         items = []; extras = { routines:[], exceptions:[], positions:[] };
         throw new Error('Your session changed. Please sign in again.');
       }
-      renderTasks(); planner.render(); routinesView.render(); comingView.render(); remindersView.refreshIfLoaded(); void projectView.refreshFromPlanner(); $("message").textContent = 'Your plans are saved.';
+      renderTasks(); planner.render(); routinesView.render(); comingView.render(); remindersView.refreshIfLoaded(); void projectView.refreshFromPlanner(); void workspace.refresh(); $("message").textContent = 'Your plans are saved.';
       return result;
     } catch (error) { $("message").textContent = 'Error: ' + error.message; throw error; }
   }
@@ -1236,7 +1276,8 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     const comingActive=['#coming','#coming-history'].includes(location.hash);
     weekActive = location.hash === '#week';
     const routinesActive = location.hash === '#routines', mealsActive = location.hash === '#meals', moneyActive = ['#money','#money-daily','#money-purchases'].includes(location.hash), homeActive = !weekActive && !routinesActive && !mealsActive && !moneyActive && !projectActive && !libraryActive && !comingActive && !remindersActive;
-    $("homeView").hidden = !homeActive; $("weekView").hidden = !weekActive; $("routinesView").hidden = !routinesActive; $("mealView").hidden = !mealsActive; $("moneyView").hidden = !moneyActive;
+    $("homeView").hidden = !homeActive;
+    if (homeActive && signedIn) void refreshArchivedProjects(); $("weekView").hidden = !weekActive; $("routinesView").hidden = !routinesActive; $("mealView").hidden = !mealsActive; $("moneyView").hidden = !moneyActive;
     $("comingView").hidden = !comingActive;if(comingActive)comingView.open(location.hash);
     $("projectView").hidden = !projectActive; $("sourceView").hidden = !libraryActive;
     if (libraryActive) sourceView.open(libraryActive); else sourceView.close();
@@ -1244,7 +1285,9 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     if (projectActive) {
       selected = projectActive.project; $("newProject").value = selected; updateSelection(); renderTasks();
       projectView.open(projectActive);
-    } else projectView.close();
+      if (!projectActive.section && !projectActive.legacy) workspace.open(projectActive.project);
+      else workspace.close();
+    } else {projectView.close();workspace.close();}
     for (const [id, active] of [['homeLink', homeActive || !!projectActive || !!libraryActive], ['weekLink', weekActive || routinesActive || mealsActive], ['moneyLink', moneyActive], ['comingLink', comingActive], ['remindersLink', remindersActive]]) {
       if (active) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
     }
@@ -1287,7 +1330,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   function renderTasks() {
     updateSelection();
     $("tasks").replaceChildren();
-    const visible = items.filter(item => item.project !== null && (!selected || item.project === selected));
+    const visible = items.filter(item => item.project !== null && (selected ? item.project === selected : !archivedProjects.has(item.project)));
     $("empty").hidden = visible.length !== 0;
 
     visible.forEach(item => {
@@ -1341,7 +1384,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     items=taskResult.data||[];
     extrasReady=!extraResult.error;extras=extraResult.data||{routines:[],exceptions:[],positions:[]};
     comingView.acceptLoad(comingResult.data,comingResult.error);
-    renderTasks();planner.render();routinesView.render();
+    renderTasks();planner.render();routinesView.render();void workspace.refresh();
     $("message").textContent = items.length ? "Your tasks are ready." : "Your projects are ready. Add your first task.";
   }
   const pushSettings = createPushSettings({root:$("pushSettings"),client:supabase,isSignedIn:()=>signedIn});
@@ -1353,10 +1396,11 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
       document.querySelectorAll(".count").forEach(el => el.textContent = "");
       $("loginHint").textContent = "Sign in to open your projects and bring your plans to life.";
       extras = { routines:[], exceptions:[], positions:[] }; extrasReady = false;
-      remindersView.reset(); comingView.reset(); sourceView.reset(); projectView.reset(); moneyView.reset(); mealPlanner.reset(); planner.reset(); routinesView.reset();
+      remindersView.reset(); comingView.reset(); sourceView.reset(); projectView.reset(); workspace.close(); moneyView.reset(); mealPlanner.reset(); planner.reset(); routinesView.reset();
     }
     pushSettings.reset();
     if (value && $("pushSettings").open) void pushSettings.refresh();
+    if (!value) void refreshArchivedProjects();
     showView();
   }
   $("menuToggle").addEventListener("click", () => {

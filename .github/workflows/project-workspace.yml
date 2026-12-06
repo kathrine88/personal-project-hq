@@ -1,0 +1,28 @@
+name: Project workspace regression
+on:
+  pull_request:
+    paths:
+      - 'docs/PROJECTS_PHASE_2.sql'
+      - 'index.html'
+      - 'js/project-*.js'
+      - 'js/project-*.css'
+      - 'js/money-*.js'
+      - 'tests/project-workspace*'
+      - '.github/workflows/project-workspace.yml'
+permissions:
+  contents: read
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install local test dependencies
+        run: npm install --prefix "$RUNNER_TEMP/hq-workspace" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - name: Test progress, purchase accounting and isolated project migration
+        run: |
+          export PGLITE_MODULE="file://$RUNNER_TEMP/hq-workspace/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test tests/project-workspace.test.mjs tests/projects.test.mjs tests/money.test.mjs tests/recurrence.test.mjs
