@@ -36,7 +36,7 @@ export function moneyTotals(data) {
 export function recentMoney(data) {
   return [
     ...data.daily.map(row=>({id:row.id,date:row.entry_date,title:'Daily hustle result',amount:pence(row.amount_pence)})),
-    ...data.movements.map(row=>({id:row.id,date:row.entry_date,title:row.kind==='deposit'?'Manual deposit':'Manual withdrawal',amount:(row.kind==='deposit'?1n:-1n)*pence(row.amount_pence)})),
+    ...data.movements.map(row=>({id:row.id,date:row.entry_date,title:row.linked_kind==='debt'?'Debt repayment · '+row.note:row.linked_kind==='savings'?'Savings transfer · '+row.note:row.kind==='deposit'?'Manual deposit':'Manual withdrawal',amount:(row.kind==='deposit'?1n:-1n)*pence(row.amount_pence)})),
     ...data.purchases.filter(row=>row.status==='purchased').map(row=>({id:row.id,date:row.purchase_date || row.created_at.slice(0,10),title:row.item,amount:-pence(row.actual_pence)}))
   ].sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id)).slice(0,6);
 }

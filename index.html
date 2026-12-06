@@ -745,6 +745,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
  #weekView .week-day{padding-top:6px!important;padding-bottom:6px!important}
 }
 </style>  <link rel="stylesheet" href="./js/project-workspace.css?v=phase2">
+<link rel="stylesheet" href="./js/finance.css?v=phase3">
 </head>
 <body>
 <main>
@@ -856,21 +857,22 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end">
         <label for="moneyDestination" style="font-size:12px;font-weight:600">Money for
           <select id="moneyDestination" style="display:block;width:100%;min-height:44px;margin-top:4px;padding:9px;border:1px solid #ccb7a6;border-radius:9px;background:#fffaf3;color:#453d36">
-            <option value="project">Project savings</option><option value="debt">Debt repayment</option>
+            <option value="project">Roadmap monthly pots</option><option value="savings">Savings goals</option><option value="debt">Debt repayment</option>
           </select>
         </label>
         <button id="moneyDestinationGo" type="button" class="primary" style="min-height:44px;padding:10px 15px">Continue</button>
       </div>
-      <p id="moneyDestinationHelp" style="font-size:11px;margin:8px 0 0;color:#716052">Save into a specific month’s pot. You can move money between months manually.</p>
+      <p id="moneyDestinationHelp" style="font-size:11px;margin:8px 0 0;color:#716052">Record a transfer in the existing Roadmap monthly pots.</p>
     </section>
     <script>/* destination navigation is wired by the app's module-independent handler below */</script>
-    <div class="money-feature"><p class="money-eyebrow">YOUR PROJECT POT</p><p class="money-balance-label">Available project funds</p><strong class="money-balance" data-total="available">—</strong><p class="money-opening">Opening balance £0.00 · One shared pot</p><div class="money-quick-movements" aria-label="Quick money movements"><button type="button" data-new-money="movements" data-movement-default="deposit">+ Deposit</button><button type="button" data-new-money="movements" data-movement-default="withdrawal">− Withdrawal</button></div></div>
+    <div class="money-feature"><p class="money-eyebrow">MONEY TRACKER</p><p class="money-balance-label">Available cash</p><strong class="money-balance" data-total="available">—</strong><p class="money-opening">Available cash before planning allocations</p><div class="money-quick-movements" aria-label="Quick money movements"><button type="button" data-new-money="movements" data-movement-default="deposit">+ Deposit</button><button type="button" data-new-money="movements" data-movement-default="withdrawal">− Withdrawal</button></div></div>
     <p id="moneyStatus" class="editor-hint" role="status" aria-live="polite"></p><p id="moneyError" class="editor-error" role="alert"></p>
     <div class="money-actions"><button id="moneySignIn" class="primary">Sign in to track</button><button id="moneyReload" class="text-button" hidden>Reload money data</button></div>
     <section data-money-panel="dashboard" aria-label="Money dashboard">
       <dl class="money-metrics"><div><dt>Hustle profit / loss</dt><dd data-total="hustle">—</dd></div><div><dt>Deposits / withdrawals</dt><dd data-total="adjustments">—</dd></div><div><dt>Actual project spending</dt><dd data-total="spent">—</dd></div><div><dt>Outstanding estimates</dt><dd data-total="planned">—</dd></div></dl>
+      <div id="financeOverview"></div>
       <h2>Recent financial activity</h2><ul id="moneyRecent" class="money-list" aria-label="Recent financial activity"></ul><p id="moneyRecentEmpty" class="editor-hint" hidden>No financial entries yet. Your pot starts at £0.00.</p>
-      <h2>Planned by project</h2><p class="editor-hint">All projects use the same shared pot.</p><ul id="moneyProjects" class="money-projects" aria-label="Planned purchases by project"></ul>
+      <h2>Planned by project</h2><p class="editor-hint">The purchase list shares one record with each project.</p><ul id="moneyProjects" class="money-projects" aria-label="Planned purchases by project"></ul>
     </section>
     <section data-money-panel="daily" aria-labelledby="dailyMoneyHeading" hidden>
       <div class="money-section-top"><h2 id="dailyMoneyHeading">Daily Money</h2><button class="primary" data-new-money="daily">+ Daily result</button></div>
@@ -998,7 +1000,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createReminderView } from "./js/reminder-view.js?v=20261110-record-link";
   import { createTaskRepository } from "./js/task-repository.js";
   import { createMoneyRepository } from "./js/money-repository.js?v=phase2";
-  import { createMoneyView } from "./js/money-view.js?v=phase2";
+  import { createMoneyView } from "./js/money-view.js?v=phase3";
   import { createMealRepository } from "./js/meal-repository.js?v=20261026-meals";
   import { createMealPlanner } from "./js/meal-planner.js?v=20261026-tableheader";
   import { createRoutineRepository } from "./js/routine-repository.js";
@@ -1220,7 +1222,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   window.addEventListener('pageshow',()=>{void workspace.refresh();});
   setInterval(()=>{if (!document.hidden && !$('projectView').hidden) void workspace.refresh();},45000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void workspace.refresh();});
-  const moneyView = createMoneyView({root:$("moneyView"),editor:$("moneyEditor"),repository:moneyRepository,isSignedIn:() => signedIn,signIn});
+  const moneyView = createMoneyView({root:$("moneyView"),editor:$("moneyEditor"),repository:moneyRepository,client:supabase,isSignedIn:() => signedIn,signIn});
   const projectView = createProjectView({root:$("projectView"), editor:$("projectEditor"), projects, repository:projectRepository, moneyRepository, archivePhase:(project,phase)=>workspaceRepository.phase(project,phase,'archive',true), isSignedIn:() => signedIn, signIn, getPlannerTasks:() => items, taskDetailsRepository:createTaskDetailRepository(supabase), reloadPlannerTasks:()=>loadTasks(), wellbeingRepository, weightRepository, workoutRepository, goalsRepository, openTasks:project => {
     selected = project; $("newProject").value = project; updateSelection(); renderTasks();
     $("taskPanel").hidden = false; $("taskPanel").open = true;
@@ -1477,8 +1479,19 @@ document.addEventListener('click',function(event){
 (function(){
  const chooser=document.getElementById('moneyDestination'),go=document.getElementById('moneyDestinationGo'),hint=document.getElementById('moneyDestinationHelp');
  if(!chooser||!go)return;
- chooser.addEventListener('change',()=>{hint.textContent=chooser.value==='debt'?'Record a payment against your credit card or overdraft.':'Save into a specific month’s pot. You can move money between months manually.';go.textContent=chooser.value==='debt'?'Record debt payment':'Add project savings'});
- go.addEventListener('click',()=>{window.location.href=chooser.value==='debt'?'./debt-freedom.html':'./monthly-savings.html'});
+ const targets={
+   project:['Record a transfer in the existing Roadmap monthly pots.','Open Roadmap pots','./monthly-savings.html'],
+   debt:['Record a payment against your credit card or overdraft.','Record debt payment','./debt-freedom.html'],
+   savings:['Record a transfer in one of your savings goals.','Open savings goals',null]
+ };
+ chooser.addEventListener('change',()=>{const [text,label]=targets[chooser.value];hint.textContent=text;go.textContent=label;});
+ go.addEventListener('click',()=>{
+   const destination=targets[chooser.value][2];
+   if(destination){window.location.href=destination;return;}
+   if(location.hash!=='#money')location.hash='#money';
+   const scroll=()=>document.getElementById('financeSavings')?.scrollIntoView({block:'start'});
+   requestAnimationFrame(scroll);
+ });
 })();
 </script><script defer src="./js/update-notice.js?v=20261110-update1"></script><script defer src="./js/explore-shortcut.js?v=20261110-polish1"></script></body>
 </html>
