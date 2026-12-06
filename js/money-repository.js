@@ -1,4 +1,4 @@
-import { moneyTotals } from './money-core.js?v=20261026-money';
+import { moneyTotals } from './money-core.js?v=phase2';
 const tables={daily:'hq_money_daily',movements:'hq_money_movements',purchases:'hq_money_purchases'};
 function failure(error) {
   if (['PGRST205','PGRST202','42P01','42883'].includes(error?.code)) return new Error('Money Tracker is not available yet. The existing planners still work.');

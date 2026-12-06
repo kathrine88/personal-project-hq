@@ -1,3 +1,4 @@
+import { SHOP_STATES } from './project-workspace-core.js';
 import {parsePounds,poundsInput,gbp,newMoneyId} from './money-core.js?v=20261029-null-estimates';
 export function createProjectBuyList({host,repository,isSignedIn}) {
   let project='',sections=[],rows=[],filter='',busy=false,opened=false,expanded=null,error='';
@@ -44,7 +45,7 @@ export function createProjectBuyList({host,repository,isSignedIn}) {
     const note=field('Notes',row?.notes||'','textarea');note.rows=3;
     const source=field('Product link',row?.source_url||'');source.type='url';
     const priority=field('Priority','','select');[['','None'],['low','Low'],['medium','Medium'],['high','High']].forEach(([v,t])=>priority.append(new Option(t,v)));priority.value=row?.priority||'';
-    const status=field('Status','','select');status.append(new Option('To buy','planned'),new Option('Purchased','purchased'));status.value=row?.status||'planned';
+    const status=field('Status','','select');status.append(...Object.entries(SHOP_STATES).map(([key,label])=>new Option(label,key)));status.value=row?.status||'planned';
     const actual=field('Actual paid (£; enter 0 if free)',poundsInput(row?.actual_pence));actual.inputMode='decimal';
     const date=field('Purchase date (optional)',row?.purchase_date||'');date.type='date';
     const message=make('p','project-buy-error');form.append(message);
@@ -56,6 +57,7 @@ export function createProjectBuyList({host,repository,isSignedIn}) {
     form.addEventListener('submit',async e=>{
       e.preventDefault();
       try{
+        if(row?.status==='purchased'&&status.value!=='purchased'&&!confirm('Change this purchase status and remove its recorded actual spend?'))return;
         const est=estimate.value.trim()?parsePounds(estimate.value):null;
         const paid=status.value==='purchased'?(actual.value.trim()?parsePounds(actual.value):est):null;
         if(!name.value.trim())throw Error('Enter an item name.');
@@ -96,8 +98,8 @@ export function createProjectBuyList({host,repository,isSignedIn}) {
     const list=make('ul','project-buy-list');
     visible.forEach(row=>{
       const li=make('li','project-buy-row'+(row.status==='purchased'?' is-purchased':''));
-      const check=make('input');check.type='checkbox';check.checked=row.status==='purchased';check.disabled=busy;check.setAttribute('aria-label','Mark '+row.item+' '+(check.checked?'to buy':'purchased'));check.onchange=()=>toggle(row);
-      const detail=make('button','project-buy-detail');detail.type='button';detail.append(make('span','',row.item),make('strong','',row.status==='planned'&&row.estimated_pence==null?'—':gbp(row.status==='purchased'?row.actual_pence:row.estimated_pence)));
+      const check=make('input');check.type='checkbox';check.checked=row.status==='purchased';check.disabled=busy||!['planned','purchased'].includes(row.status);check.setAttribute('aria-label','Mark '+row.item+' '+(check.checked?'to buy':'purchased'));check.onchange=()=>toggle(row);
+      const detail=make('button','project-buy-detail');detail.type='button';detail.append(make('span','',row.item),make('strong','',row.status==='owned'?'Already owned':row.status==='purchased'?gbp(row.actual_pence):row.estimated_pence==null?'—':gbp(row.estimated_pence)));
       detail.onclick=()=>editor(row);li.append(check,detail);list.append(li);
     });
     host.append(list);if(!visible.length&&!busy)host.append(make('p','','No purchases in this subsection yet.'));

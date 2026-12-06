@@ -1,5 +1,6 @@
+import { SHOP_STATES } from './project-workspace-core.js';
 import { createMoneyStore } from './money-store.js?v=20261026-money';
-import { MONEY_PROJECTS, parsePounds, poundsInput, gbp, moneyTotals, recentMoney, safeSource, newMoneyId } from './money-core.js?v=20261029-null-estimates';
+import { MONEY_PROJECTS, parsePounds, poundsInput, gbp, moneyTotals, recentMoney, safeSource, newMoneyId } from './money-core.js?v=phase2';
 import { calendarDate, dateKey, validDate } from './dates.js?v=20261026-datefix';
 
 export function createMoneyView({root,editor,repository,isSignedIn,signIn}) {
@@ -34,7 +35,7 @@ export function createMoneyView({root,editor,repository,isSignedIn,signIn}) {
   function open(kind,row=null,purchased=false) {
     if(!isSignedIn()){signIn();return;}
     if(!store.state.data||store.state.busy||store.state.loading)return;
-    editing={kind,id:row?.id || newMoneyId(),version:row?.version ?? null};returnFocus=document.activeElement;
+    editing={kind,id:row?.id || newMoneyId(),version:row?.version ?? null,project:row?.project,phase:row?.project_phase_id,status:row?.status};returnFocus=document.activeElement;
     editor.querySelector('h2').textContent=kind==='daily'?(row?'Edit daily result':'Daily profit or loss'):kind==='movements'?(row?'Edit manual movement':'Deposit or withdrawal'):(row?'Edit purchase':'Plan a purchase');
     form.replaceChildren();
     if(kind==='daily'||kind==='movements'){
@@ -50,7 +51,7 @@ export function createMoneyView({root,editor,repository,isSignedIn,signIn}) {
       input('priority','Priority (optional)','select',row?.priority || '',{choices:[['','No priority'],['low','Low'],['medium','Medium'],['high','High']]});
       input('notes','Notes (optional)','textarea',row?.notes || '',{maxLength:2000});
       input('source','Product / source link (optional)','url',row?.source_url || '',{maxLength:2000});
-      input('status','Status','select',purchased?'purchased':row?.status || 'planned',{choices:[['planned','Planned'],['purchased','Purchased']]});
+      input('status','Status','select',purchased?'purchased':row?.status || 'planned',{choices:Object.entries(SHOP_STATES)});
       input('actual','Actual price (£, optional)','text',poundsInput(row?.actual_pence),{inputMode:'decimal'}).dataset.purchasedField='';
       input('purchaseDate','Purchase date (optional)','date',row?.purchase_date || '').dataset.purchasedField='';
       const hint=document.createElement('p');hint.className='editor-hint';hint.dataset.purchasedField='';hint.textContent='If actual price is blank, the estimate becomes the saved actual price. Planned items do not reduce the pot.';form.append(hint);
@@ -95,9 +96,11 @@ export function createMoneyView({root,editor,repository,isSignedIn,signIn}) {
         if(!item)throw Error('Enter an item name.');
         if(status==='purchased'&&!field('actual').value.trim()&&estimate===null)throw Error('Enter the actual price for a purchased item (use 0 if it was free).');
         const purchaseDate=field('purchaseDate').value;
+        if(editing.status==='purchased' && status!=='purchased' && !confirm('Change this purchase status and remove its recorded actual spend?'))return;
         if(status==='purchased'&&purchaseDate&&!validDate(purchaseDate))throw Error('Choose a valid purchase date or leave it blank.');
         values={item,project:field('project').value,estimated_pence:estimate,priority:field('priority').value || null,notes:field('notes').value.trim(),source_url:safeSource(field('source').value),status,
           actual_pence:status==='purchased'?(field('actual').value.trim()?parsePounds(field('actual').value):estimate):null,purchase_date:status==='purchased'?(purchaseDate || null):null};
+        if (editing.phase && editing.project!==values.project) values.project_phase_id=null;
       }
     }catch(e){error.textContent=e.message;return;}
     if(await store.save(editing.kind,editing.id,editing.version,values))close();else error.textContent=store.state.error;
@@ -130,7 +133,7 @@ export function createMoneyView({root,editor,repository,isSignedIn,signIn}) {
     $('#moneyRecentEmpty').hidden=!data||recent.children.length>0;
     const overview=$('#moneyProjects');overview.replaceChildren();
     if(data)MONEY_PROJECTS.forEach(project=>{
-      const rows=data.purchases.filter(p=>p.status==='planned'&&p.project===project.value);
+      const rows=data.purchases.filter(p=>p.status==='planned'&&!p.optional&&p.project===project.value);
       const li=document.createElement('li'), button=action('',()=>{$('#moneyProjectFilter').value=project.value;location.hash='#money-purchases';},`View ${project.name} purchases`);button.className='money-project';
       const name=document.createElement('strong'),count=document.createElement('span');name.textContent=project.name;count.textContent=`${rows.length} planned · ${gbp(rows.reduce((sum,p)=>sum+(p.estimated_pence == null ? 0n : BigInt(p.estimated_pence)),0n))}`;button.append(name,count);li.append(button);overview.append(li);
     });
@@ -141,8 +144,8 @@ export function createMoneyView({root,editor,repository,isSignedIn,signIn}) {
     if(new URLSearchParams(location.search).has('purchaseId')){$('#moneyProjectFilter').value='';$('#moneyStatusFilter').value=''}
     purchases.forEach(row=>{
       const li=document.createElement('li');li.className='money-purchase';li.dataset.purchaseId=row.id;const targetId=new URLSearchParams(location.search).get('purchaseId');if(targetId===String(row.id)){li.style.outline='2px solid #956252';li.style.outlineOffset='3px';requestAnimationFrame(()=>li.scrollIntoView({behavior:'smooth',block:'center'}))}
-      const top=document.createElement('div');top.className='money-purchase-top';const title=document.createElement('h3'),price=document.createElement('strong');title.textContent=row.item;price.textContent=row.status==='planned'&&row.estimated_pence == null?'Price unknown':gbp(row.status==='purchased'?row.actual_pence:row.estimated_pence);top.append(title,price);
-      const detail=document.createElement('p');detail.className='editor-hint';detail.textContent=`${projectName(row.project)} · ${row.status==='purchased'?'Purchased · actual':'Planned · estimate'}${row.priority?' · '+row.priority+' priority':''}${row.purchase_date?' · '+day(row.purchase_date):''}`;
+      const top=document.createElement('div');top.className='money-purchase-top';const title=document.createElement('h3'),price=document.createElement('strong');title.textContent=row.item;price.textContent=row.status==='owned'?'':row.status==='purchased'?gbp(row.actual_pence):row.estimated_pence==null?'Price unknown':gbp(row.estimated_pence);top.append(title,price);
+      const detail=document.createElement('p');detail.className='editor-hint';detail.textContent=`${projectName(row.project)} · ${row.status==='purchased'?'Purchased · actual':SHOP_STATES[row.status] || row.status}${row.priority?' · '+row.priority+' priority':''}${row.purchase_date?' · '+day(row.purchase_date):''}`;
       li.append(top,detail);
       if(row.notes){const notes=document.createElement('p');notes.className='money-notes';notes.textContent=row.notes;li.append(notes);}
       try{const url=safeSource(row.source_url);if(url){const link=document.createElement('a');link.className='text-button';link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Product / source';li.append(link);}}catch{}

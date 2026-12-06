@@ -1,4 +1,5 @@
-import { createProjectBuyList } from './project-buy-list.js?v=20261030-delete1';
+import { SHOP_STATES } from './project-workspace-core.js';
+import { createProjectBuyList } from './project-buy-list.js?v=phase2';
 import { createWellbeingGoals } from './wellbeing-goals.js?v=20261029-goals1';
 import { createWorkoutLibrary } from './workout-library.js?v=20261031-guides';
 import { createWeightTracker } from './weight-tracker.js?v=20261029-goal1';
@@ -9,7 +10,7 @@ import { projectRoute, ordered, projectProgress, moveIds, cleanName } from './pr
 import { createProjectStore } from './project-store.js?v=20261026-projects';
 import { newMoneyId as newId } from './money-core.js?v=20261026-money';
 
-export function createProjectView({root, editor, projects, repository, isSignedIn, signIn, openTasks, getPlannerTasks = () => [], taskDetailsRepository = null, reloadPlannerTasks = async () => {}, wellbeingRepository = null, weightRepository = null, workoutRepository = null, goalsRepository = null, moneyRepository = null}) {
+export function createProjectView({root, editor, projects, repository, isSignedIn, signIn, openTasks, getPlannerTasks = () => [], taskDetailsRepository = null, reloadPlannerTasks = async () => {}, wellbeingRepository = null, weightRepository = null, workoutRepository = null, goalsRepository = null, moneyRepository = null, archivePhase = null}) {
   const $ = selector => root.querySelector(selector);
   let route = null, editing = null, returnFocus = '';
   let hubProject = '', hubExpanded = false, buyExpanded = false;
@@ -152,7 +153,7 @@ export function createProjectView({root, editor, projects, repository, isSignedI
       controls.append(button('Rename', 'Rename ' + section.name, 'edit-' + section.id, () => showEditor('section', section)),
         button('↑', 'Move ' + section.name + ' up', 'up-' + section.id, () => reorder('sections', sections, section.id, -1), index === 0),
         button('↓', 'Move ' + section.name + ' down', 'down-' + section.id, () => reorder('sections', sections, section.id, 1), index === sections.length - 1),
-        button('Delete', 'Delete subsection ' + section.name, 'delete-' + section.id, () => removeSection(section)));
+        button(archivePhase ? 'Archive' : 'Delete', (archivePhase ? 'Archive phase ' : 'Delete subsection ') + section.name, 'delete-' + section.id, () => removeSection(section)));
       li.append(controls); $('#projectSectionCards').append(li);
     });
     $('#projectBack').href = projectRoute(route.project);
@@ -163,6 +164,7 @@ export function createProjectView({root, editor, projects, repository, isSignedI
     if (section) {
       $('#projectSectionHeading').textContent = section.name;
       meter($('#projectSectionProgress'), projectProgress(data, section.id));
+      $('#projectDeleteSection').textContent = archivePhase ? 'Archive phase' : 'Delete subsection';
       $('#projectAddMilestone').disabled = !ready(); $('#projectRenameSection').disabled = !ready(); $('#projectDeleteSection').disabled = !ready();
       const milestones = ordered(data.milestones.filter(m => m.section_id === section.id));
       $('#projectMilestoneEmpty').hidden = !!milestones.length;
@@ -205,26 +207,32 @@ export function createProjectView({root, editor, projects, repository, isSignedI
   function purchaseEditor(kind,id,item=null) {
     const wrap=el('div','project-todo-purchase-editor');
     const name=el('input','project-todo-subtask-input');name.placeholder='Item to buy';name.maxLength=500;name.value=item?.item||'';
-    const price=el('input','project-todo-subtask-input');price.type='number';price.min='0';price.max='21474836.47';price.step='0.01';price.placeholder='Estimated £';price.value=item?String(item.estimated_pence/100):'';
+    const price=el('input','project-todo-subtask-input');price.type='number';price.min='0';price.max='21474836.47';price.step='0.01';price.placeholder='Estimated £';price.value=item?.estimated_pence==null?'':String(item.estimated_pence/100);
     const note=el('textarea','project-todo-notes-input');note.rows=2;note.placeholder='Notes (optional)';note.maxLength=2000;note.value=item?.notes||'';
     wrap.append(name,price,note);
     if(item){
       const status=el('select','project-todo-link-select');
-      [['planned','To buy'],['purchased','Purchased']].forEach(([value,label])=>{const option=el('option','',label);option.value=value;status.append(option);});
+      Object.entries(SHOP_STATES).forEach(([value,label])=>{const option=el('option','',label);option.value=value;status.append(option);});
       status.value=item.status;
       wrap.append(status);
       wrap.append(todoButton('Save changes','project-todo-open',async()=>{
-        const cents=Math.round(Number(price.value)*100);
-        if(!name.value.trim()||price.value===''||!Number.isSafeInteger(cents)||cents<0||cents>2147483647){detailError='Enter an item name and valid estimated price.';renderTodoSummary();return;}
+        const cents=price.value===''?null:Math.round(Number(price.value)*100);
+        if(!name.value.trim()||(cents!==null&&(!Number.isSafeInteger(cents)||cents<0||cents>999999999))){detailError='Enter an item name and valid estimated price.';renderTodoSummary();return;}
         const values={item:name.value.trim(),estimated_pence:cents,notes:note.value.trim(),status:status.value};
-        if(status.value==='purchased'&&item.status!=='purchased'){values.actual_pence=cents;values.purchase_date=new Date().toLocaleDateString('en-CA');}
-        if(status.value==='planned'&&item.status==='purchased'){values.actual_pence=null;values.purchase_date=null;}
+        if(status.value==='purchased'&&item.status!=='purchased'){
+          if(cents===null){detailError='Enter a price or mark the item purchased from Shopping.';renderTodoSummary();return;}
+          values.actual_pence=cents;values.purchase_date=new Date().toLocaleDateString('en-CA');
+        }
+        if(status.value!=='purchased'&&item.status==='purchased'){
+          if(!confirm('Change this purchase status and remove its recorded actual spend?'))return;
+          values.actual_pence=null;values.purchase_date=null;
+        }
         await changeDetail(()=>taskDetailsRepository.updatePurchase(item.id,item.version,values));
       }));
     }else{
       wrap.append(todoButton('+ Save to Money & link','project-todo-open',async()=>{
-        const cents=Math.round(Number(price.value)*100);
-        if(!name.value.trim()||price.value===''||!Number.isSafeInteger(cents)||cents<0||cents>2147483647){detailError='Enter an item name and valid estimated price.';renderTodoSummary();return;}
+        const cents=price.value===''?null:Math.round(Number(price.value)*100);
+        if(!name.value.trim()||(cents!==null&&(!Number.isSafeInteger(cents)||cents<0||cents>999999999))){detailError='Enter an item name and valid estimated price.';renderTodoSummary();return;}
         await changeDetail(()=>taskDetailsRepository.addPurchase(kind,id,route.project,name.value.trim(),cents));
       }));
     }
@@ -276,7 +284,7 @@ export function createProjectView({root, editor, projects, repository, isSignedI
       const row=el('div','project-todo-linked-row');
       const title=el('span','',type==='purchase'?item.item:item.title);
       row.append(title);
-      if(type==='purchase')row.append(el('small','',item.status==='purchased'?'Purchased':'To buy'));
+      if(type==='purchase')row.append(el('small','',SHOP_STATES[item.status] || item.status));
       if(type==='source'&&item.source_type==='link'&&/^https:\/\//.test(item.url||'')){
         const open=el('a','project-todo-resource-link','Open');open.href=item.url;open.target='_blank';open.rel='noopener noreferrer';row.append(open);
       }
@@ -325,13 +333,13 @@ export function createProjectView({root, editor, projects, repository, isSignedI
   }
   function renderTodoSummary() {
     if (!route) return;
-    todoSummary.hidden = !hubExpanded || !!route.section || route.project === 'Health & Fitness';
+    todoSummary.hidden = !hubExpanded || !!route.section || route.project === 'Health & Fitness' && !route.legacy;
     if (todoSummary.hidden) return;
     todoSummary.replaceChildren();
     if(detailError)todoSummary.append(el('p','project-todo-error',detailError));
     const data = state.data;
     const head = el('div','project-todo-heading');
-    head.append(el('h2','','To Do'),todoButton('Back to '+route.project,'project-todo-back',()=>{hubExpanded=false;activeTask=null;render();}));
+    head.append(el('h2','','To Do'),todoButton('Back to '+route.project,'project-todo-back',()=>{if(route.legacy){location.hash=projectRoute(route.project);return;}hubExpanded=false;activeTask=null;render();}));
     todoSummary.append(head);
     if (!data) {todoSummary.append(el('p','project-todo-intro','Loading your tasks…'));return;}
     if (activeTask) {
@@ -516,6 +524,13 @@ export function createProjectView({root, editor, projects, repository, isSignedI
     await store.save('order_' + kind, {ids:moveIds(rows, id, direction), ...(kind === 'milestones' ? {section_id:route.section} : {})});
   }
   async function removeSection(section) {
+    if (archivePhase) {
+      try {
+        await archivePhase(route.project,section);
+        location.hash=projectRoute(route.project);
+      } catch(error) { $('#projectError').textContent=error.message; }
+      return;
+    }
     const count = state.data.milestones.filter(m => m.section_id === section.id).length;
     if (!confirm(`Delete subsection “${section.name}” and its ${count} milestone${count === 1 ? '' : 's'}? This cannot be undone. Other subsections, projects and planner tasks will stay unchanged. Any library sources assigned here will be kept in the project library without a subsection.`)) return;
     const project = route.project, inside = route.section === section.id;
@@ -559,7 +574,11 @@ export function createProjectView({root, editor, projects, repository, isSignedI
   return {
     open(next) {
       if (route?.project !== next.project || route?.section !== next.section) {if (editor.open) editor.close();}
-      route = next; store.select(next.project); render(); void store.load();
+      route = next;
+      if (next.legacy) { hubProject=next.project; hubExpanded=true; buyExpanded=false; }
+      store.select(next.project);
+      render();
+      void store.load();
     },
     async refreshFromPlanner(){if(!route||!isSignedIn())return;await store.load(true);if(hubExpanded)renderTodoSummary();},
     close() {buyList?.hide();if (editor.open) editor.close();},

@@ -7,6 +7,7 @@ export function readProjectRoute(hash) {
   if (parts[0] !== 'project' || parts.length < 2 || parts.length > 3) return null;
   try {
     const project = decodeURIComponent(parts[1]), section = parts[2] ? decodeURIComponent(parts[2]) : '';
+    if (PROJECT_KEYS.includes(project) && section === 'details') return {project,section:'',legacy:true};
     if (!PROJECT_KEYS.includes(project) || (section && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(section))) return null;
     return {project, section};
   } catch { return null; }
