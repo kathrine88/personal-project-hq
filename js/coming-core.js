@@ -6,7 +6,7 @@ export function comingValues(input) {
   if(notes.length>5000)throw new Error('Keep notes to 5,000 characters or fewer.');
   const start_date=input.start_date||null,end_date=kind==='event'?(input.end_date||null):null;
   const repeat_rule=kind==='event'?(input.repeat_rule||'never'):'never',reminder_schedule=kind==='event'?(input.reminder_schedule||'none'):'none';
-  if(!['never','daily','weekly','monthly','yearly'].includes(repeat_rule)||!['none','day','before1','before7','both'].includes(reminder_schedule))throw new Error('Choose a valid repeat and reminder option.');
+  if(!['never','daily','weekly','monthly','yearly'].includes(repeat_rule)||!['none','day','before1','before7','both','before7and1'].includes(reminder_schedule))throw new Error('Choose a valid repeat and reminder option.');
   if(repeat_rule!=='never'&&(!start_date||end_date))throw new Error('Repeating events need a date and cannot have an end date.');
   if((start_date&&!validDate(start_date))||(end_date&&!validDate(end_date)))throw new Error('Choose a valid calendar date.');
   if(end_date&&(!start_date||end_date<start_date))throw new Error('The end date must be on or after the start date.');

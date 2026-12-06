@@ -55,6 +55,10 @@ export function createPushHandler({env,userClient,adminClient,preparePush,valida
       } else {
         const payload={kind:record.coming_alert_id?'coming':record.occurrence_id?'reminder':'test',occurrenceId:record.occurrence_id,comingAlertId:record.coming_alert_id,
           tag:record.coming_alert_id||record.occurrence_id||claim.id};
+        if (payload.kind !== 'test') {
+          if (typeof record.title === 'string') payload.title = Array.from(record.title.trim()).slice(0,120).join('');
+          if (typeof record.body === 'string') payload.body = Array.from(record.body.trim()).slice(0,240).join('');
+        }
         const details=preparePush(record.subscription,JSON.stringify(payload),{
           TTL:60,urgency:'normal',contentEncoding:'aes128gcm',
           topic:payload.tag.replaceAll('-',''),

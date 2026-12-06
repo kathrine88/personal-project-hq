@@ -1,4 +1,4 @@
-import { comingValues,hydrateComing,comingGroups,monthGroups,eventsOn,timing,itemDate,recurringInstances } from './coming-core.js?v=20261029-recurring2';
+import { comingValues,hydrateComing,comingGroups,monthGroups,eventsOn,timing,itemDate,recurringInstances } from './coming-core.js?v=phase1-20261029-recurring2';
 import { calendarDate,dateKey } from './dates.js?v=20261026-datefix';
 import { newMoneyId as newId } from './money-core.js?v=20261026-money';
 export function createComingView({root,editor,repository,getTasks,isSignedIn,signIn,reload,completeTask,applyResult,beforeWrite=()=>{},changed=()=>{},setReminder=()=>{}}) {
