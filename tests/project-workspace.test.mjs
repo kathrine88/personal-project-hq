@@ -154,6 +154,39 @@ test('additive SQL preserves records, prevents cross-owner access and schedules 
     assert.equal((await snapshot()).archived,true);
     assert.equal((await snapshot()).tasks.length,2);
     assert.equal((await snapshot()).records.length,1);
+    await db.exec('reset role');
+    await db.exec(`
+      alter table public.test_tasks add column roadmap_source_id text;
+      alter table public.hq_project_milestones add column roadmap_source_id text;
+    `);
+    const paired='02000000-0000-4000-8000-000000000002';
+    const configured='02000000-0000-4000-8000-000000000003';
+    const other='02000000-0000-4000-8000-000000000004';
+    await sql(`insert into public.hq_project_milestones(id,owner_id,project,section_id,name,roadmap_source_id)
+      values ($1,$4,'Garden',$5,'Roadmap milestone','r1'),
+             ($2,$4,'Garden',$5,'Configured pair','r2'),
+             ($3,$6,'Other',$7,'Independent project','r1')`,[paired,configured,other,ownerA,first,ownerB,second]);
+    const roadmapPlanner=await sql(`insert into public.test_tasks(owner_id,project,task,completed,scheduled_date,roadmap_source_id)
+      values ($1,'Garden','Canonical Planner title',true,'2026-12-10','r1'),
+             ($1,'Garden','Already configured','false',null,'r2') returning id,roadmap_source_id`,[ownerA]);
+    const plannerId=roadmapPlanner.find(row=>row.roadmap_source_id==='r1').id;
+    const existingId=roadmapPlanner.find(row=>row.roadmap_source_id==='r2').id;
+    await sql('insert into public.hq_project_task_options(owner_id,planner_id,minutes) values ($1,$2,20)',[ownerA,existingId]);
+    await migration('docs/PROJECTS_ROADMAP_TASK_IDENTITY.sql');
+    await role(ownerA);
+    const repaired=(await snapshot()).tasks;
+    const matched=repaired.find(row=>row.key==='milestone:'+paired);
+    assert.equal(matched.title,'Canonical Planner title');
+    assert.equal(matched.completed,true);
+    assert.equal(matched.scheduled_date,'2026-12-10');
+    assert.equal(matched.planner_id,plannerId);
+    assert.equal(repaired.some(row=>row.key==='task:'+plannerId),false);
+    assert.equal(repaired.find(row=>row.key==='task:'+existingId).minutes,20);
+    assert.equal(repaired.find(row=>row.key==='milestone:'+configured).planner_id,null);
+    await save('milestone:'+paired,{title:matched.title,phase_id:first,completed:true,scheduled_date:'2026-12-14'});
+    assert.equal((await sql('select scheduled_date::text from public.test_tasks where id=$1',[plannerId]))[0].scheduled_date,'2026-12-14');
+    assert.equal((await sql('select count(*)::int as n from public.test_tasks'))[0].n,4);
+
     await role(ownerB);
     assert.deepEqual((await snapshot()).tasks,[]);
     assert.deepEqual((await snapshot()).shopping,[]);
