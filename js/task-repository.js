@@ -1,6 +1,6 @@
 // One data boundary shared by projects and planner; future views can reuse it.
-export function createTaskRepository(client) {
-  const columns = 'id, project, task, completed, scheduled_date';
+export function createTaskRepository(client, {includeRoadmap=false} = {}) {
+  const columns = 'id, project, task, completed, scheduled_date' + (includeRoadmap ? ', roadmap_source_id' : '');
   async function result(query, single = false) {
     const { data, error } = await query;
     if (error) throw error;

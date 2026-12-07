@@ -7,7 +7,7 @@ import { fakeCron, ownerA, pushDatabase } from './push-db-fixture.mjs';
 
 test('the Roadmap tracks the current Monday across month and year boundaries', () => {
   assert.deepEqual(currentRoadmapWeek(new Date(2026,11,6,23,59)), {
-    key:'2026-11-30', month:'December', week:'Week 1', label:'30 Nov – 6 Dec 2026'
+    key:'2026-11-30', end:'2026-12-06', monthKey:'2026-12', month:'December', week:'Week 1', label:'30 Nov – 6 Dec 2026'
   });
   assert.equal(currentRoadmapWeek(new Date(2026,11,7)).week,'Week 2');
   assert.equal(currentRoadmapWeek(new Date(2027,0,1)).label,'28 Dec 2026 – 3 Jan 2027');

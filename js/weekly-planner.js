@@ -2,7 +2,7 @@ import { timing } from './coming-core.js?v=20261026-coming';
 import { taskKey } from './recurrence.js?v=20261026-datefix';
 import { attachTaskDrag } from './task-drag.js?v=20261029-name-drag';
 import { createMoveEditor } from './move-editor.js?v=phase1';
-import { addDays, calendarDate, dateKey, monday, validDate } from './dates.js?v=20261026-datefix';
+import { addDays, calendarDate, ukCalendarDate, dateKey, monday, validDate } from './dates.js?v=uk-week';
 
 export function createWeeklyPlanner({ root, editor, projects, getTasks, isSignedIn, save, remove, complete, signIn, isReady = () => false, move = async () => {}, restore = async () => {}, getMeal = () => null, onWeekChange = () => {}, mealNotice = () => '', getEvents = () => [], editEvent = () => {}, getIdeas = () => [], scheduleIdea = () => {}, comingNotice = () => '', openPersonalTask = () => {}, taskMeta = () => null, setReminder = () => {}, wellbeingRepository = null, fitnessRepository = null }) {
   const $ = selector => root.querySelector(selector);
@@ -12,12 +12,12 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
   const dateFormat = new Intl.DateTimeFormat('en-GB', { day:'numeric', month:'short' });
   const exploreParams=new URLSearchParams(location.search),exploreDate=exploreParams.get('plannerDate'),exploreTask=exploreParams.get('plannerTask');
   let exploreTaskShown = false;
-  let start = exploreDate&&/^\d{4}-\d{2}-\d{2}$/.test(exploreDate)&&validDate(exploreDate)?monday(calendarDate(exploreDate)):monday(), editingTask = null, returnFocus = null, submitting = false;
+  let start = exploreDate&&/^\d{4}-\d{2}-\d{2}$/.test(exploreDate)&&validDate(exploreDate)?monday(calendarDate(exploreDate)):monday(ukCalendarDate()), editingTask = null, returnFocus = null, submitting = false;
   const mover = createMoveEditor({ editor:document.getElementById('moveEditor'), getTasks, move });
   $('#includeSkipped').addEventListener('change', render);
   projects.forEach(project => field('project').add(new Option(project.name, project.value)));
 
-  function openEditor(task = null, date = dateKey(new Date())) {
+  function openEditor(task = null, date = dateKey(ukCalendarDate())) {
     if (!isSignedIn()) { signIn(); return; }
     if(task&&!task.routine_id&&task.project===null){openPersonalTask(task);return;}
     editingTask = task;
@@ -72,12 +72,12 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
   editor.querySelector('[data-move]').addEventListener('click', () => { closeEditor(); mover.open(editingTask); });
   $('#previousWeek').addEventListener('click', () => { start = addDays(start, -7); render(); });
   $('#nextWeek').addEventListener('click', () => { start = addDays(start, 7); render(); });
-  $('#currentWeek').addEventListener('click', () => { start = monday(); render(); });
+  $('#currentWeek').addEventListener('click', () => { start = monday(ukCalendarDate()); render(); });
   $('#weekSignIn').addEventListener('click', signIn);
   $('#weekSomedayList').addEventListener('click',event=>{
     const button=event.target.closest('button[data-idea-id]');
     if(!button)return;
-    const today=dateKey(new Date()),end=dateKey(addDays(start,6));
+    const today=dateKey(ukCalendarDate()),end=dateKey(addDays(start,6));
     scheduleIdea(button.dataset.ideaId,today>=dateKey(start)&&today<=end?today:dateKey(start));
   });
 
@@ -207,7 +207,7 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
   function render() {
     const days = $('#weekDays');
     const top = !root.hidden && days.children.length ? window.scrollY : null;
-    const end = addDays(start, 6), today = dateKey(new Date()), signedIn = isSignedIn();
+    const end = addDays(start, 6), today = dateKey(ukCalendarDate()), signedIn = isSignedIn();
     if(signedIn){void loadWellbeing(dateKey(start));void loadFitness(dateKey(start));}else {checkins={};loadedWeek='';}
     $('#weekRange').textContent = `${dateFormat.format(start)} – ${dateFormat.format(end)} ${end.getFullYear()}`;
     if (start.getFullYear() !== end.getFullYear()) $('#weekRange').textContent = `${dateFormat.format(start)} ${start.getFullYear()} – ${dateFormat.format(end)} ${end.getFullYear()}`;
@@ -468,5 +468,5 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
     if(exploreTask&&!exploreTaskShown){const row=[...root.querySelectorAll('.week-task[data-task-id]')].find(x=>String(x.dataset.taskId)===exploreTask);if(row){exploreTaskShown=true;const day=row.closest('.week-day');day?.classList.remove('is-collapsed');if(day){const content=day.querySelector('.week-day-content');if(content)content.hidden=false}const list=row.parentElement;if(list?.classList.contains('today-hide-done'))list.classList.add('today-show-done');row.style.outline='2px solid #956252';row.style.outlineOffset='3px';requestAnimationFrame(()=>row.scrollIntoView({block:'center',behavior:'smooth'}))}}
     onWeekChange(dateKey(start));
   }
-  return { render, refreshFitness:()=>loadFitness(dateKey(start),true), openEditor, getWeek:() => dateKey(start), setWeek:week => { if (validDate(week)) { start = monday(calendarDate(week)); render(); } }, reset() { start = monday(); if (editor.open) closeEditor(); mover.reset(); render(); } };
+  return { render, refreshFitness:()=>loadFitness(dateKey(start),true), openEditor, getWeek:() => dateKey(start), setWeek:week => { if (validDate(week)) { start = monday(calendarDate(week)); render(); } }, reset() { start = monday(ukCalendarDate()); if (editor.open) closeEditor(); mover.reset(); render(); } };
 }
