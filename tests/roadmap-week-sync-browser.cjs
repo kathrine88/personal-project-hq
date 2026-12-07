@@ -88,6 +88,16 @@ const path=require('node:path');
     assert.match(await page.locator('#daily').textContent(),/Sun0\/1/);
     await page.reload();
     await counts('1 / 1',now);
+    // Represent writes from another Planner tab and wait for the Roadmap poll.
+    rows.test_tasks.find(row=>row.id===3).completed=false;
+    rows.test_tasks.push({id:5,task:'New Planner task',scheduled_date:'2026-12-10',completed:false});
+    await page.clock.fastForward(20000);
+    await counts('0 / 2',now);
+    assert.match(await page.locator('#tasks').textContent(),/New Planner task/);
+    rows.test_tasks.find(row=>row.id===3).completed=true;
+    rows.test_tasks=rows.test_tasks.filter(row=>row.id!==5);
+    await page.clock.fastForward(20000);
+    await counts('1 / 1',now);
     assert.equal(rows.test_tasks[0].completed,true);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);
