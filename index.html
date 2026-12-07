@@ -998,6 +998,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createPushSettings } from "./js/push-settings.js?v=phase1";
   import { createReminderRepository } from "./js/reminder-repository.js?v=20261026-reminders";
   import { createReminderView } from "./js/reminder-view.js?v=20261110-record-link";
+  import { ukCalendarDate, dateKey } from "./js/dates.js?v=uk-week";
   import { createTaskRepository } from "./js/task-repository.js";
   import { createMoneyRepository } from "./js/money-repository.js?v=phase2";
   import { createMoneyView } from "./js/money-view.js?v=phase3";
@@ -1006,7 +1007,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createRoutineRepository } from "./js/routine-repository.js";
   import { createRoutinesView } from "./js/routines-view.js?v=20261026-datefix";
   import { weekTasks, taskKey } from "./js/recurrence.js?v=20261026-datefix";
-  import { createWeeklyPlanner } from "./js/weekly-planner.js?v=phase1";
+  import { createWeeklyPlanner } from "./js/weekly-planner.js?v=uk-week";
   import { createTaskDetailRepository } from "./js/task-detail-repository.js?v=20261028-library1";
   const supabase = createClient("https://rilqlmsojlplbaoxkztc.supabase.co", "sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627");
   const repository = createTaskRepository(supabase);
@@ -1064,7 +1065,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
 }
   let weekActive = location.hash === '#week';
   let extras = { routines:[], exceptions:[], positions:[] }, extrasReady = false, moving = false;
-  const getWeekTasks = (start, end) => weekTasks(items, extras.routines, extras.exceptions, extras.positions, start, end);
+  const getWeekTasks = (start, end) => weekTasks(items, extras.routines, extras.exceptions, extras.positions, start, end, dateKey(ukCalendarDate()));
   const signIn = () => { $("taskPanel").hidden = false; $("taskPanel").open = true; $("email").focus(); };
   function putOccurrence(saved) {
     extras.exceptions = extras.exceptions.filter(item => item.routine_id !== saved.routine_id || item.occurrence_date !== saved.occurrence_date).concat(saved);
@@ -1389,6 +1390,14 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     renderTasks();planner.render();routinesView.render();void workspace.refresh();
     $("message").textContent = items.length ? "Your tasks are ready." : "Your projects are ready. Add your first task.";
   }
+  function refreshPlannerFromRoadmap() {
+    if (signedIn && weekActive && !document.hidden && !moving && !document.querySelector('dialog[open]')) {
+      void loadTasks().catch(error=>{$("message").textContent=error.message;});
+    }
+  }
+  window.addEventListener('storage',event=>{if(event.key==='hq-roadmap-planner-change')refreshPlannerFromRoadmap();});
+  window.addEventListener('pageshow',event=>{if(event.persisted)refreshPlannerFromRoadmap();});
+  document.addEventListener('visibilitychange',refreshPlannerFromRoadmap);
   const pushSettings = createPushSettings({root:$("pushSettings"),client:supabase,isSignedIn:()=>signedIn});
   function setSignedIn(value) {
     if (signedIn !== value) ++authVersion;

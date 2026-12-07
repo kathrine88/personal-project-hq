@@ -23,3 +23,12 @@ export function monday(date = new Date()) {
 export function validDate(value) {
   return calendarDate(value) !== null;
 }
+
+// Use the London calendar for the app's current week, even on devices abroad.
+const londonDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone:'Europe/London', year:'numeric', month:'2-digit', day:'2-digit'
+});
+export function ukCalendarDate(now = new Date()) {
+  const parts = Object.fromEntries(londonDate.formatToParts(now).map(p=>[p.type,p.value]));
+  return calendarDate([parts.year,parts.month,parts.day].join('-'));
+}

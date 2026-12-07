@@ -53,7 +53,7 @@ const path = require('node:path');
     assert.match(await page.locator('#fitbitStatus').textContent(),/Last synced/);
     await page.clock.fastForward(20000);
     await page.waitForFunction(()=>document.querySelector('#weekLabel').textContent==='7 Dec – 13 Dec 2026');
-    assert.equal(await page.locator('#week').inputValue(),'Week 2');
+    assert.equal(await page.locator('#week').inputValue(),'2026-12-07');
     await page.goto('http://project.test/move-test');
     await page.locator('#move').click();
     const top=await page.evaluate(()=>scrollY);
