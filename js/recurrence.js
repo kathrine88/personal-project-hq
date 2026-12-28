@@ -35,6 +35,7 @@ export function weekTasks(ordinary, routines, exceptions, positions, start, end,
   const virtual = (routine, key, exception = null) => ({
     id:`routine:${routine.id}:${key}`, routine_id:routine.id, occurrence_date:key,
     task:exception?.task ?? routine.task, project:exception?.project ?? routine.project,
+    planner_category:routine.planner_category ?? null,
     scheduled_date:exception?.scheduled_date ?? key, completed:exception?.completed ?? false,
     skipped:exception?.skipped ?? false, exception
   });

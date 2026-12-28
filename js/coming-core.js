@@ -1,3 +1,4 @@
+import { categoryName } from './planner-details.js?v=hq24';
 import { calendarDate, dateKey, validDate } from './dates.js?v=20261026-datefix';
 export function comingValues(input) {
   const kind=input.kind;if(!['event','todo'].includes(kind))throw new Error('Choose Event / Appointment or To-do item.');
@@ -13,7 +14,9 @@ export function comingValues(input) {
   const all_day=!start_date|| (kind==='event'?!!input.all_day:!input.start_time);
   const start_time=all_day?null:(input.start_time||'');
   if(!all_day&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(start_time))throw new Error('Choose a valid time or mark the event All day.');
-  return {kind,title,notes,start_date,end_date,start_time,all_day,repeat_rule,reminder_schedule};
+  const category=categoryName(input.planner_category);
+  if(input.planner_category&&!category)throw new Error('Choose a valid planner category.');
+  return {kind,title,notes,start_date,end_date,start_time,all_day,repeat_rule,reminder_schedule,...(input.planner_category!==undefined?{planner_category:kind==='event'?null:category||'Other'}:{})};
 }
 export function hydrateComing(entries,tasks) {
   const byId=new Map(tasks.map(t=>[String(t.id),t]));

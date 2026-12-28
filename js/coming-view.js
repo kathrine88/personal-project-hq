@@ -1,8 +1,13 @@
-import { comingValues,hydrateComing,comingGroups,monthGroups,eventsOn,timing,itemDate,recurringInstances } from './coming-core.js?v=phase1-20261029-recurring2';
+import { makeCategoryField, paintPlannerRow, explicitCategory, categoryName } from './planner-details.js?v=hq24';
+import { comingValues,hydrateComing,comingGroups,monthGroups,eventsOn,timing,itemDate,recurringInstances } from './coming-core.js?v=hq24';
 import { calendarDate,dateKey } from './dates.js?v=20261026-datefix';
 import { newMoneyId as newId } from './money-core.js?v=20261026-money';
-export function createComingView({root,editor,repository,getTasks,isSignedIn,signIn,reload,completeTask,applyResult,beforeWrite=()=>{},changed=()=>{},setReminder=()=>{}}) {
+export function createComingView({root,editor,repository,getTasks,isSignedIn,signIn,reload,completeTask,applyResult,beforeWrite=()=>{},changed=()=>{},setReminder=()=>{},getTaskDetails=()=>null}) {
   const $=s=>root.querySelector(s),field=name=>editor.querySelector('[name="'+name+'"]');
+  const category=makeCategoryField('Other',{automatic:false});
+  field('title').closest('div').after(category.root);
+  const eventCategory=document.createElement('p');eventCategory.className='planner-fixed-category';eventCategory.textContent='Category: Event';category.root.after(eventCategory);
+  const categoryFor=item=>categoryName(item?.planner_category)||explicitCategory(getTaskDetails(item?.task_id)||{})||'Other';
   const state={entries:null,loading:false,busy:false,error:'',notice:''};
   let history=false,editing=null,returnFocus=null,epoch=0,request=0,midnight=0;
   const ready=()=>isSignedIn()&&state.entries&&!state.loading&&!state.busy&&!state.error;
@@ -14,12 +19,13 @@ export function createComingView({root,editor,repository,getTasks,isSignedIn,sig
     target.replaceChildren();
     for(const item of rows) {
       const li=el('li','coming-card'+(item.completed?' is-complete':''));li.dataset.planId=item.id;const targetId=new URLSearchParams(location.search).get('eventId');if(targetId===String(item.id)){li.style.outline='2px solid #956252';li.style.outlineOffset='3px';requestAnimationFrame(()=>li.scrollIntoView({behavior:'smooth',block:'center'}))}
+      const tag=paintPlannerRow(li,{},null,item.kind,categoryFor(item),true);
       const top=el('div','coming-card-top');top.append(el('p','coming-date',itemDate(item)));
       if(item.kind==='todo') {
         const check=el('input');check.type='checkbox';check.checked=item.completed;check.disabled=!ready();check.setAttribute('aria-label',`Mark ${item.title} ${item.completed?'incomplete':'complete'}`);
         check.addEventListener('change',()=>{const completed=check.checked;void write(()=>completeTask(item.task,completed)).then(()=>{if(!root.hidden)root.querySelector('[data-plan-id="'+item.id+'"] input')?.focus({preventScroll:true});});});const label=el('label','coming-check');label.append(check);top.append(label);
       }
-      li.append(top,el('h3','',item.title),el('p','coming-kind',(item.kind==='event'?'Event':'To-do')+' · '+timing(item)+(item.repeat_rule&&item.repeat_rule!=='never'?' · Repeats '+item.repeat_rule:'')));
+      li.append(top,el('h3','',item.title),el('p','coming-kind',(item.kind==='event'?'Event':tag)+' · '+timing(item)+(item.repeat_rule&&item.repeat_rule!=='never'?' · Repeats '+item.repeat_rule:'')));
       if(item.notes)li.append(el('p','coming-notes',item.notes));
       const actions=el('div','coming-actions');actions.append(button('Edit','Edit plan '+item.title,()=>openEditor(item)));
       if(!item.start_date||mode==='overdue')actions.append(button(item.start_date?'Reschedule':'Schedule','Schedule '+item.title,()=>openEditor(item,dateKey(new Date()))));
@@ -70,6 +76,7 @@ export function createComingView({root,editor,repository,getTasks,isSignedIn,sig
   }
   function formShape() {
     const event=field('kind').value==='event',dated=!!field('start_date').value;
+    category.root.hidden=event;category.select.disabled=event;eventCategory.hidden=!event;
     editor.querySelector('[data-coming-repeat]').hidden=!event||!dated;
     field('repeat_rule').disabled=!event||!dated;
     editor.querySelector('[data-coming-reminder-choice]').hidden=!event||!dated;
@@ -91,6 +98,7 @@ export function createComingView({root,editor,repository,getTasks,isSignedIn,sig
     editor.querySelector('h2').textContent=item?'Edit plan':'A little something ahead';editor.querySelector('[role=alert]').textContent='';
     for(const control of editor.querySelectorAll('button,input,select,textarea'))control.disabled=false;
     field('kind').value=item?.kind||'event';field('title').value=item?.title||'';field('notes').value=item?.notes||'';
+    category.select.value=categoryFor(item);category.update();
     field('start_date').value=scheduleDate!==undefined?scheduleDate:(item?.series_start_date||item?.start_date||'');field('end_date').value=item?.end_date||'';
     field('repeat_rule').value=item?.repeat_rule||'never';field('reminder_schedule').value=item?.reminder_schedule||'none';
     field('start_time').value=item?.start_time?.slice(0,5)||'';field('all_day').checked=item?.all_day??true;
@@ -104,7 +112,7 @@ export function createComingView({root,editor,repository,getTasks,isSignedIn,sig
   editor.querySelector('form').addEventListener('submit',async event=>{
     event.preventDefault();if(!editing||!ready())return;
     try{
-      const entry=editing,values=comingValues({kind:field('kind').value,title:field('title').value,notes:field('notes').value,start_date:field('start_date').value,end_date:field('end_date').disabled?'':field('end_date').value,start_time:field('start_time').value,all_day:field('all_day').checked,repeat_rule:field('repeat_rule').value,reminder_schedule:field('reminder_schedule').value});
+      const entry=editing,values=comingValues({kind:field('kind').value,title:field('title').value,notes:field('notes').value,start_date:field('start_date').value,end_date:field('end_date').disabled?'':field('end_date').value,start_time:field('start_time').value,all_day:field('all_day').checked,repeat_rule:field('repeat_rule').value,reminder_schedule:field('reminder_schedule').value,planner_category:category.read()});
       const remind=editor.querySelector('[data-set-reminder]').checked;let saved;
       if(await write(async()=>{saved=await repository.save(entry.id,entry.version,values);return saved;})&&editing===entry){editor.close();if(remind)await setReminder({...values,id:saved.entry.id});}
     }catch(error){editor.querySelector('[role=alert]').textContent=error.message;}

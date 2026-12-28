@@ -104,3 +104,15 @@ body #weekView .week-day>h3 time>span{color:var(--hq-oxblood)!important}
 /* Allow event titles to use the same hold gesture as ordinary task names. */
 #weekView .week-event-row .week-event{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #weekView .week-event-row.is-dragging .week-event{cursor:grabbing}
+
+/* HQ 2.4: one named category palette throughout planner, routines and Coming Up. */
+.planner-category-field{display:grid;gap:5px;min-width:0;font:600 13px Arial,sans-serif;color:var(--hq-oxblood)}
+.planner-category-field[hidden],.planner-fixed-category[hidden]{display:none!important}
+body .planner-category-field select{background:var(--category-fill,#FBF5EC)!important;color:var(--category-ink,#51453C)!important;border:1px solid var(--category-border,#D8C9BA)!important;width:100%;border-radius:7px;padding:9px 10px;min-height:40px;font:14px Arial,sans-serif}
+.planner-fixed-category{margin:0;border-radius:7px;background:var(--hq-oxblood);color:var(--hq-ivory);padding:8px 10px;font:600 13px Arial,sans-serif}
+body #comingView .coming-card[data-planner-colour],body #routinesView .routine-row[data-planner-colour],body #weekView .week-someday-item[data-planner-colour]{background:var(--item-fill)!important;border:1px solid var(--item-border)!important;color:var(--item-ink)!important}
+body #comingView .coming-card[data-planner-colour] :is(h3,p),body #routinesView .routine-row[data-planner-colour] :is(strong,p),body #weekView .week-someday-item[data-planner-colour] :is(.week-someday-type,.week-someday-detail-toggle,.week-someday-detail-body,p){color:var(--item-ink)!important}
+body #comingView .coming-card[data-planner-colour] .coming-control,body #routinesView .routine-row[data-planner-colour] .week-edit{background:transparent!important;color:var(--item-ink)!important;border-color:var(--item-border)!important}
+body #comingView .coming-card[data-planner-colour="oxblood"] .coming-control{border-color:#C4A198!important}
+body #weekView .week-someday-item[data-planner-colour="oxblood"] .week-someday-schedule{border-color:#C4A198!important}
+body #weekView .week-task[data-planner-colour] .repeat-icon{color:var(--item-ink)!important}

@@ -1,3 +1,4 @@
+import { makeCategoryField, paintPlannerRow } from './planner-details.js?v=hq24';
 import { calendarDate, dateKey, validDate } from './dates.js?v=20261026-datefix';
 const dayNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 export function createRoutinesView({ root, editor, projects, getRoutines, isSignedIn, isReady, save, remove, signIn }) {
@@ -9,6 +10,9 @@ export function createRoutinesView({ root, editor, projects, getRoutines, isSign
   let id = null, busy = false;
   const error = editor.querySelector('[role=alert]');
   projects.forEach(p => field('project').add(new Option(p.name, p.value)));
+  const category=makeCategoryField('',{project:()=>field('project').value});
+  field('project').closest('div').after(category.root);
+  field('project').addEventListener('change',category.update);
   dayNames.forEach((day, i) => {
     const label = document.createElement('label'), input = document.createElement('input');
     input.type = 'checkbox'; input.name = 'weekday'; input.value = i + 1;
@@ -27,6 +31,7 @@ export function createRoutinesView({ root, editor, projects, getRoutines, isSign
     field('task').value = routine?.task || '';
     if (routine && ![...field('project').options].some(o => o.value === routine.project)) field('project').add(new Option(routine.project,routine.project));
     field('project').value = routine?.project || 'Other';
+    category.select.value = routine?.planner_category || ''; category.update();
     field('frequency').value = routine?.frequency || 'daily';
     field('start').value = validDate(routine?.start_date) ? routine.start_date : dateKey(new Date());
     field('end').value = validDate(routine?.end_date) ? routine.end_date : '';
@@ -44,7 +49,7 @@ export function createRoutinesView({ root, editor, projects, getRoutines, isSign
   }
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const values = { task:field('task').value.trim(), project:field('project').value, frequency:field('frequency').value,
+    const values = { task:field('task').value.trim(), project:field('project').value, planner_category:category.read()||null, frequency:field('frequency').value,
       start_date:field('start').value, end_date:field('end').value || null,
       weekdays:[...editor.querySelectorAll('[name=weekday]:checked')].map(input => Number(input.value)) };
     if (!values.task) { error.textContent = 'Please enter a task.'; return; }
@@ -73,6 +78,8 @@ export function createRoutinesView({ root, editor, projects, getRoutines, isSign
       const copy = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p');
       title.textContent = routine.task;
       detail.textContent = `${routine.paused ? 'Paused · ' : ''}${routine.frequency[0].toUpperCase() + routine.frequency.slice(1)}${['weekly','fortnightly'].includes(routine.frequency) ? ' · ' + routine.weekdays.map(d => dayNames[d-1]).join(', ') : ''} · From ${formatDate(routine.start_date)}${routine.end_date ? ' to ' + formatDate(routine.end_date) : ''}`;
+      const tag=paintPlannerRow(li,{},routine.project,'task',routine.planner_category);
+      if(tag)detail.textContent+=' · '+tag;
       copy.append(title, detail);
       const actions = document.createElement('div'); actions.className = 'routine-actions';
       const edit = document.createElement('button'); edit.className = 'week-edit'; edit.textContent = 'Edit'; edit.setAttribute('aria-label', `Edit routine ${routine.task}`); edit.addEventListener('click', () => open(routine));
