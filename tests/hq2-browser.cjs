@@ -19,7 +19,7 @@ const table={
  hq_savings_pots:[{id:'pot1',name:'Savings',target_pence:100000},{id:'pot2',name:'House',target_pence:1000000}],
  hq_savings_entries:[{id:1,pot_id:'pot1',amount_pence:10000},{id:2,pot_id:'pot2',amount_pence:20000}],
  hq2_finance_snapshots:[{id:'snap-1',account_key:'overdraft',balance_pence:75000,baseline_pence:100000,target_pence:null,created_at:date+'T12:00:00Z'},{id:'snap-2',account_key:'credit_card',balance_pence:50000,baseline_pence:100000,target_pence:null,created_at:date+'T12:00:00Z'}],
- hq_fitness_sessions:[],hq_fitness_planner_order:[]
+ hq_fitness_sessions:[],hq_fitness_planner_order:[],hq_fresh_start_archive:[{batch_id:'archive-test',owner_id:owner,archived_at:date+'T12:00:00Z',table_name:'hq_project_records',row_count:1,records:[{title:'Archived project note'}]}]
 };
 const events=[{id:eventId,owner_id:owner,kind:'event',title:'Lunch appointment',start_date:date,end_date:null,start_time:'12:30:00',all_day:false,notes:'',version:1,repeat_rule:'never',reminder_schedule:'none'}];
 let next=4,writes=0;
@@ -89,6 +89,23 @@ const clientModule=`export function createClient(){
  assert.equal(await page.locator('#weekSomeday').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(101, 47, 53)');
  assert.ok(await day.locator('[data-item-key="task:1"]').evaluate(e=>e.getBoundingClientRect().height<=42),'compact single line task row');
  await page.screenshot({path:path.join(artifacts,'hq2-planner.png'),fullPage:true});
+ // iPhone-style long press of the event title, drag ahead of a task; the real event remains unchanged.
+ const cdp=await page.context().newCDPSession(page);
+ const eventButton=day.getByRole('button',{name:'Edit event Lunch appointment'});
+ const src=await eventButton.boundingBox(),dest=await day.locator('[data-item-key="task:1"]').boundingBox();
+ const at={x:src.x+src.width/2,y:src.y+src.height/2},to={x:dest.x+dest.width/2,y:dest.y+4};
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[at]});
+ await page.clock.runFor(380);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await page.waitForFunction(()=>document.querySelector('#plannerOrder').value==='manual');
+ const eventKey='event:'+eventId+':'+date;
+ assert.equal(await tasks.first().getAttribute('data-item-key'),eventKey);
+ assert.equal(table.hq_fitness_planner_order.find(x=>x.day===date).item_keys[0],eventKey);
+ assert.equal(events[0].start_time,'12:30:00');assert.equal(events[0].start_date,date);
+ assert.equal(await page.locator('#comingEditor').evaluate(e=>e.open),false);
+ await page.reload();await page.waitForFunction(key=>document.querySelector('.week-day .day-tasks>.week-task')?.dataset.itemKey===key,eventKey);
+
  // New task: schedule directly from the task form.
  await day.locator('.day-add').click();const editor=page.locator('#taskEditor');
  await editor.locator('[name=task]').fill('Check savings online');
@@ -116,7 +133,15 @@ const clientModule=`export function createClient(){
  await page.waitForFunction(()=>document.querySelector('[data-item-key="task:1"]').classList.contains('done'));
  await page.goto('http://project.test/master-roadmap.html');
  await page.waitForFunction(()=>document.querySelector('#planner-ring span')?.textContent==='50%');
+ await page.goto('http://project.test/fresh-start-archive.html');
+ await page.getByText('Project records (1)',{exact:true}).click();
+ await page.getByText('Archived project note',{exact:false}).waitFor();
+ const downloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Export archive (JSON)'}).click();
+ const download=await downloadEvent;assert.match(download.suggestedFilename(),/^HQ-archive-/);
  await page.evaluate(()=>localStorage.setItem('mockSigned','no'));await page.reload();
+ await page.getByText('Sign in to view your private archive.',{exact:false}).waitFor();
+ assert.equal(await page.locator('#archives .archive-panel').count(),0);
+ await page.goto('http://project.test/master-roadmap.html');
  await page.waitForFunction(()=>document.querySelector('#roadmap-status').textContent.includes('Sign in'));
  assert.equal(await page.locator('#planner-ring span').textContent(),'—');assert.ok(!(await page.locator('#health-trend').textContent()).includes('81 / 100'));
  assert.deepEqual(errors,[]);

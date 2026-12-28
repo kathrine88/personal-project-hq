@@ -6,14 +6,15 @@ const SLOP = 8;
 export function attachTaskDrag(handle, row, task, move, openMove) {
   let gesture = null, timer = null, frame = null, preview = null, suppressUntil = 0;
   const marks = () => document.querySelectorAll('.drop-target,.drop-before,.drop-end').forEach(el => el.classList.remove('drop-target','drop-before','drop-end'));
-  const control = target => target.closest('input,button,a,select,textarea,[contenteditable="true"],[role="button"]:not(.week-task-name-drag)');
+  // Event titles behave like task names: tap to edit, hold to drag. Other controls remain interactive.
+  const control = target => target.closest('button.week-event') ? null : target.closest('input,button,a,select,textarea,[contenteditable="true"],[role="button"]:not(.week-task-name-drag)');
   function targetAt(x, y) {
     marks();
     const day = document.elementFromPoint(x, y)?.closest('.week-day');
     gesture.day = day?.dataset.date || null; gesture.before = null;
     if (!day) return;
     day.classList.add('drop-target');
-    const before = [...day.querySelectorAll('.week-task:not(.is-dragging)')].find(candidate => y < candidate.getBoundingClientRect().top + candidate.getBoundingClientRect().height / 2);
+    const before = [...day.querySelectorAll('.day-tasks > .week-task:not(.is-dragging)')].filter(candidate=>candidate.getClientRects().length).find(candidate => y < candidate.getBoundingClientRect().top + candidate.getBoundingClientRect().height / 2);
     if (before) { before.classList.add('drop-before'); gesture.before = before.dataset.itemKey; }
     else day.classList.add('drop-end');
   }

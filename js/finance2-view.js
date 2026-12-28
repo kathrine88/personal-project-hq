@@ -123,7 +123,7 @@ export function createFinance2View({root,repository,isSignedIn,signIn}){
      grid.append(card);
    }
    root.append(grid);
-   const footer=el('div',null,'finance2-actions');footer.append(link('Previous financial records','#money-archive'),button('Refresh',refresh));root.append(footer);
+   const footer=el('div',null,'finance2-actions');footer.append(link('Fresh-start archive','./fresh-start-archive.html'),link('Previous financial records','#money-archive'),button('Refresh',refresh));root.append(footer);
  }
  function history(parent,a){
    if(!a.history.length)return;

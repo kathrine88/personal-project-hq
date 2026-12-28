@@ -13,9 +13,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Project HQ">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="manifest" href="./manifest.webmanifest?v=hq2-compact">
-  <link rel="apple-touch-icon" sizes="180x180" href="./images/apple-touch-icon.png?v=oxblood">
-  <link rel="icon" type="image/png" sizes="192x192" href="./images/app-icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest?v=hq23">
+  <link rel="apple-touch-icon" sizes="180x180" href="./images/apple-touch-icon-oxblood.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./images/app-icon-192-oxblood.png">
   
   <meta name="description" content="A little space for your big ideas. Organise projects and make room for what matters.">
   <title>Personal Project HQ</title>
@@ -746,7 +746,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
 }
 </style>  <link rel="stylesheet" href="./js/project-workspace.css?v=phase2">
 <link rel="stylesheet" href="./js/finance.css?v=phase3">
-<link rel="stylesheet" href="./js/hq2-theme.css?v=2"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"><link rel="stylesheet" href="./js/finance2.css?v=1"><link rel="stylesheet" href="./js/health2.css?v=1"></head>
+<link rel="stylesheet" href="./js/hq2-theme.css?v=3"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"><link rel="stylesheet" href="./js/finance2.css?v=1"><link rel="stylesheet" href="./js/health2.css?v=1"></head>
 <body>
 <main>
   <header class="masthead">
@@ -755,7 +755,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     <button id="menuToggle" class="menu-button" aria-label="Account menu" aria-controls="accountMenu" aria-expanded="false"><span></span><span></span></button></div>
   </header>
   <nav id="accountMenu" aria-label="Account" hidden><button id="showLogin" class="text-button">Sign in</button><button id="logout" class="text-button" hidden>Sign out</button></nav>
-  <div id="homeView">
+  <div id="homeView" hidden>
   <section class="hero" aria-labelledby="pageTitle">
     <h1 id="pageTitle">Your projects</h1>
   </section>
@@ -764,7 +764,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     <button type="button" id="hq2NewProject" class="primary">+ New project</button>
     <div class="project-grid" id="projectGrid" aria-label="Active projects"></div>
     <div id="legacyProjectCards" hidden></div>
-    <details id="hq2PreviousProjects"><summary>Previous projects &amp; records</summary><div class="hq2-previous-links"><a href="#project/Christmas%20Planning">Christmas planning</a><a href="#project/Home%20Projects/details">Previous home projects</a><a href="#project/Health%20%26%20Fitness/details">Previous wellbeing records</a></div></details>
+    <details id="hq2PreviousProjects"><summary>Previous projects &amp; records</summary><div class="hq2-previous-links"><a href="./fresh-start-archive.html">Fresh-start archive</a><a href="#project/Christmas%20Planning">Christmas planning</a><a href="#project/Home%20Projects/details">Previous home projects</a><a href="#project/Health%20%26%20Fitness/details">Previous wellbeing records</a></div></details>
     <details id="archivedProjects" hidden><summary>Archived projects</summary><div id="archivedProjectGrid" class="project-grid"></div></details>
   </section>
   </div>
@@ -900,7 +900,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     <ul class="routine-list" aria-label="Your routines"></ul>
     <p class="editor-hint">Edits change occurrences you haven’t changed individually. Pausing hides upcoming unchanged occurrences until you resume. Individual changes are kept. Deleting removes unfinished occurrences and keeps completed ones.</p>
   </section>
-  <details id="taskPanel">
+  <details id="taskPanel" hidden>
     <summary><span class="todo-title">THE TO-DO LIST <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M5 5h14v14"/></svg></span><span class="todo-bottom"><span>Your next little steps</span><span>VIEW ALL</span></span></summary>
   <section id="login" class="login-panel" aria-labelledby="loginHeading">
     <div><span class="eyebrow">Pick up where you left off</span><h2 class="editorial" id="loginHeading">Welcome back.</h2><p class="small-copy" id="loginHint">Sign in to open your projects and bring your plans to life.</p></div>
@@ -1000,7 +1000,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { projectRoute, readProjectRoute, projectDashboardRoute } from "./js/project-core.js?v=phase2";
   import { createWorkspaceRepository } from "./js/project-workspace-repository.js?v=phase2";
   import { createDashboardRepository } from "./js/project-dashboard-repository.js";
-  import { createProjectWorkspace } from "./js/project-workspace-view.js?v=phase2";
+  import { createProjectWorkspace } from "./js/project-workspace-view.js?v=hq23";
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
   import { createPushSettings } from "./js/push-settings.js?v=phase1";
   import { createReminderRepository } from "./js/reminder-repository.js?v=20261026-reminders";
@@ -1009,7 +1009,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createTaskRepository } from "./js/task-repository.js";
   import { createMoneyRepository } from "./js/money-repository.js?v=phase2";
   import { newMoneyId } from "./js/money-core.js";
-  import { createFinance2View } from "./js/finance2-view.js";
+  import { createFinance2View } from "./js/finance2-view.js?v=hq23";
   import { createFinance2Repository } from "./js/finance2-repository.js";
   import { readFinanceRoute } from "./js/finance2-core.js";
   import { readHealthRoute } from "./js/health2-core.js";
@@ -1021,7 +1021,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createRoutineRepository } from "./js/routine-repository.js";
   import { createRoutinesView } from "./js/routines-view.js?v=20261026-datefix";
   import { weekTasks, taskKey } from "./js/recurrence.js?v=20261026-datefix";
-  import { createWeeklyPlanner } from "./js/weekly-planner.js?v=hq2";
+  import { createWeeklyPlanner } from "./js/weekly-planner.js?v=hq23-event-drag";
   import { createPlannerDetailsRepository } from "./js/planner-details.js?v=hq2";
   import { createTaskDetailRepository } from "./js/task-detail-repository.js?v=20261028-library1";
   const supabase = createClient("https://rilqlmsojlplbaoxkztc.supabase.co", "sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627");
@@ -1302,7 +1302,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   }
   const workspace = createProjectWorkspace({
     host:$('projectWorkspace'),overall:$('projectWorkspaceOverall'),repository:workspaceRepository,dashboardRepository,
-    isSignedIn:()=>signedIn,onSaved:()=>loadTasks(),onArchive:()=>void refreshArchivedProjects(),
+    isSignedIn:()=>signedIn,signIn,onSaved:()=>loadTasks(),onArchive:()=>void refreshArchivedProjects(),
     onAvailable:available=>{ $('projectView').classList.toggle('workspace-modern',available);$('projectView').classList.toggle('workspace-hq2',available); },
     openLegacy:()=>{const current=readProjectRoute(location.hash);if(current)location.hash=projectRoute(current.project,'details');}
   });
@@ -1376,14 +1376,15 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     $("homeView").hidden = !homeActive;
     if (homeActive && signedIn) void refreshArchivedProjects(); $("weekView").hidden = !weekActive; $("routinesView").hidden = !routinesActive; $("mealView").hidden = !mealsActive; $("moneyView").hidden = !oldMoneyActive; $("finance2View").hidden=!financePage; $("health2View").hidden=!healthPage;
     $("comingView").hidden = !comingActive;if(comingActive)comingView.open(location.hash);
+    const modernProject=!!projectActive&&!projectActive.section&&!projectActive.legacy&&projectActive.project!=='Health & Fitness';
+    $('projectView').classList.toggle('workspace-modern',modernProject);$('projectView').classList.toggle('workspace-hq2',modernProject);
     $("projectView").hidden = !projectActive; $("sourceView").hidden = !libraryActive;
     if (libraryActive) sourceView.open(libraryActive); else sourceView.close();
     $("taskPanel").hidden = !homeActive && signedIn;
     if (projectActive) {
       selected = projectActive.project; $("newProject").value = selected; updateSelection(); renderTasks();
-      projectView.open(projectActive);
-      if (!projectActive.section && !projectActive.legacy && projectActive.project!=='Health & Fitness') workspace.open(projectActive.project,projectActive.scope||'all',projectActive.card||'');
-      else workspace.close();
+      if(modernProject){projectView.close();workspace.open(projectActive.project,projectActive.scope||'all',projectActive.card||'');}
+      else {workspace.close();projectView.open(projectActive);}
     } else {projectView.close();workspace.close();}
     for (const [id, active] of [['homeLink', homeActive || !!projectActive || !!libraryActive || !!healthPage], ['weekLink', weekActive || routinesActive || mealsActive], ['moneyLink', moneyActive], ['comingLink', comingActive], ['remindersLink', remindersActive]]) {
       if (active) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');

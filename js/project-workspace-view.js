@@ -66,13 +66,13 @@ function progress(parent, rows, label) {
 }
 const tagsOf = s => [...new Set(s.split(',').map(tag=>tag.trim()).filter(Boolean))];
 
-export function createProjectWorkspace({host,overall,repository,isSignedIn,onSaved,onArchive,onAvailable,openLegacy,dashboardRepository=null}) {
+export function createProjectWorkspace({host,overall,repository,isSignedIn,signIn=()=>{},onSaved,onArchive,onAvailable,openLegacy,dashboardRepository=null}) {
   let project = '', data = null, epoch = 0, loading = false, failure = '', busy = false;
   let tab = 'tasks', filters = initialFilters(), target = '', modal;
   let scope='all', cardId='', layout=null, layoutError='', activeCard=null, scopedPhase=null;
   let pendingFocus=null;
   const cards=()=>layout||defaultCards(project,scope);
-  const title=()=>scope==='command'?'Command station':scope!=='all'?(scopePhase(data,scope)?.name||'Project'):project==='Christmas Planning'?'Christmas':project;
+  const title=()=>scope==='command'?'Command station':scope!=='all'?((data&&scopePhase(data,scope)?.name)||'Your project'):project==='Christmas Planning'?'Christmas':project;
   const dashboardHref=()=>projectDashboardRoute(project,scope);
   const cardHref=id=>projectCardRoute(project,scope,id);
   function routeTo(id){location.hash=cardHref(id);}
@@ -104,13 +104,9 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
     if (!data) render();
     try {
       const loadedProject=project,loadedScope=scope;
-      const snapshot = await repository.load(loadedProject);
+      const [snapshot,layoutResult] = await Promise.all([repository.load(loadedProject),dashboardRepository?dashboardRepository.load(loadedProject,loadedScope).then(value=>({value}),error=>({error})):Promise.resolve({value:null})]);
       if(token!==epoch)return;
-      let savedLayout=null,configFailure='';
-      if(dashboardRepository) {
-        try {savedLayout=await dashboardRepository.load(loadedProject,loadedScope);}
-        catch(error){configFailure=error.message;}
-      }
+      const savedLayout=layoutResult.value??null,configFailure=layoutResult.error?.message||'';
       if (token!==epoch) return;
       changed = changed || JSON.stringify(snapshot) !== JSON.stringify(previous) || JSON.stringify(savedLayout)!==JSON.stringify(layout) || configFailure!==layoutError;
       const oldPhase=scopedPhase?.id;
@@ -573,14 +569,17 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
       else expanded.delete(detail.dataset.workspacePhase);
     }
     host.replaceChildren();
-    if (!project || !isSignedIn()) { overall.hidden=true; return; }
+    if (!project) { overall.hidden=true; return; }
+    if(!isSignedIn()&&!dashboardRepository){overall.hidden=true;return;}
+    if(!isSignedIn()){overall.hidden=true;host.append(link('All projects','#projects'),heading(title()),el('p','Sign in to see your project.'),button('Sign in',signIn,'primary'));return;}
     const alert=el('p',failure,'editor-error');
     alert.dataset.workspaceError='';
     alert.setAttribute('role','status');
     host.append(alert);
     if (!data) {
+      if(dashboardRepository){host.append(link('All projects','#projects'),heading(title(),failure?'Project unavailable':'Loading your project…'));}
       if (failure) host.append(button('Reload project tabs',()=>load()));
-      else if (loading) host.append(el('p','Loading project tabs…'));
+      else if (loading&&!dashboardRepository) host.append(el('p','Loading project tabs…'));
       return;
     }
     const rows=workspaceRows(data);
@@ -677,7 +676,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
         project=next;scope=nextScope;cardId=nextCard;layout=null;layoutError='';activeCard=null;scopedPhase=null;
         data=null;
         overall.hidden=true;
-        onAvailable(false);
+        onAvailable(!!dashboardRepository);
         failure='';
         busy=false;
         loading=false;
@@ -691,6 +690,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
         host.querySelector('h1')?.setAttribute('tabindex','-1');
         host.querySelector('h1')?.focus({preventScroll:true});
       }
+      if(!data&&!isSignedIn())render();
       void load();
     },
     refresh:load,

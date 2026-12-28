@@ -1,7 +1,7 @@
 import { paintPlannerRow, makeDetailFields, timeLabel, timePart } from './planner-details.js?v=hq2';
 import { timing } from './coming-core.js?v=20261026-coming';
 import { taskKey } from './recurrence.js?v=20261026-datefix';
-import { attachTaskDrag } from './task-drag.js?v=20261029-name-drag';
+import { attachTaskDrag } from './task-drag.js?v=hq23-event-drag';
 import { createMoveEditor } from './move-editor.js?v=phase1';
 import { addDays, calendarDate, ukCalendarDate, dateKey, monday, validDate } from './dates.js?v=uk-week';
 
@@ -85,7 +85,9 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
   const dayKeys=key=>Array.from(root.querySelector('.week-day[data-date="'+key+'"] .day-tasks')?.children||[]).map(el=>el.dataset.itemKey).filter(Boolean);
   async function saveMixedOrder(date,keys){
     if(!fitnessRepository)throw Error('Saved ordering unavailable.');
-    useManualOrder();await fitnessRepository.saveOrder(date,keys);fitnessOrders={...fitnessOrders,[date]:keys};render();
+    const token=detailsEpoch,scroll=window.scrollY;await fitnessRepository.saveOrder(date,keys);
+    if(token!==detailsEpoch||!isSignedIn())return;
+    useManualOrder();fitnessOrders={...fitnessOrders,[date]:keys};render();window.scrollTo({top:scroll,behavior:'instant'});
   }
   function openTaskFields(task){
     const host=editor.querySelector('#plannerDetailFields');if(!host)return;
@@ -409,7 +411,7 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
       });
       for(const event of events){
         const row=document.createElement('li');row.className='week-task week-event-row';row.dataset.itemKey='event:'+event.id+':'+key;
-        const button=document.createElement('button');button.type='button';button.className='week-event';button.setAttribute('aria-label','Edit event '+event.title);
+        const button=document.createElement('button');button.type='button';button.className='week-event';button.setAttribute('aria-label','Edit event '+event.title);button.title='Tap to edit · hold and drag to reorder';
         const name=document.createElement('strong');name.textContent=event.title;
         const type=document.createElement('small');type.textContent='Event · '+(event.all_day?'All day':key!==event.start_date?'Continues':'Appointment');
         button.append(name,type);button.addEventListener('click',()=>editEvent(event));row.append(button);

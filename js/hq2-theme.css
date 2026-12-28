@@ -100,3 +100,7 @@ body #weekView .week-day>h3 time>span{color:var(--hq-oxblood)!important}
  body #weekView #weekDays .week-day:not(.is-collapsed)>.day-content{padding-top:3px!important}
  body #weekView .planner-order-control select{min-height:31px!important;height:31px!important}
 }
+
+/* Allow event titles to use the same hold gesture as ordinary task names. */
+#weekView .week-event-row .week-event{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#weekView .week-event-row.is-dragging .week-event{cursor:grabbing}

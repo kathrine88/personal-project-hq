@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#652F35">
+<title>Fresh-start archive · Personal Project HQ</title>
+<link rel="stylesheet" href="./js/hq-unified-shell.css?v=hq2"><link rel="stylesheet" href="./js/hq2-roadmap.css?v=2">
+<style>
+main{max-width:810px;margin:auto;padding:12px 12px 35px}header{margin:8px 0 13px;padding:16px;border-radius:13px;background:#652F35;color:#FBF5EC}h1{font:400 28px Georgia,serif;margin:0}header p{font-size:13px;line-height:1.4;margin:7px 0 0}h2{font:400 21px Georgia,serif;color:#652F35;margin:8px 0}.archive-panel{background:#FBF5EC;border:1px solid #D8C9BA;border-radius:12px;padding:12px;margin:9px 0}.archive-panel p{font-size:13px;line-height:1.45}.archive-panel details{border-top:1px solid #D8C9BA;padding:9px 0;color:#652F35}.archive-panel summary{cursor:pointer;font-size:13px;font-weight:600;line-height:1.45}.archive-panel pre{font:11px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:#51453C}.archive-panel button{background:#652F35;color:#FBF5EC;border:0;border-radius:8px;padding:9px 12px;font-size:12px;cursor:pointer}.archive-panel button:disabled{opacity:.6}.archive-panel label{display:block;font-size:13px}.archive-panel a{color:#652F35}
+</style></head>
+<body><main>
+<div class="hq-global-top"><span class="hq-global-label">HQ / YOUR PLANS</span></div>
+<nav class="roadmap-nav" aria-label="Main navigation"><a href="./master-roadmap.html">Roadmap</a><a href="./index.html#week">Planner</a><a href="./index.html#projects">Projects</a><a href="./index.html#money">Money</a></nav>
+<header><h1>Fresh-start archive</h1><p>Your previous project and financial records, kept privately for reference.</p></header>
+<p id="archiveStatus" role="status">Loading your archive…</p><div id="archives"></div>
+</main><script type="module">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
+const db=createClient('https://rilqlmsojlplbaoxkztc.supabase.co','sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627');
+const host=document.getElementById('archives'),status=document.getElementById('archiveStatus');
+const labels={hq2_finance_snapshots:'Account totals',hq2_finance_items:'Savings goals, self-care & wishlist',hq_money_purchases:'Project purchases',hq_money_daily:'Previous daily money totals',hq_money_movements:'Previous money movements',hq_debt_accounts:'Previous debt accounts',hq_debt_entries:'Debt history',hq_finance_months:'Monthly budgets',hq_finance_settings:'Financial settings',hq_savings_pots:'Savings pots',hq_savings_entries:'Savings history',hq_project_budgets:'Project budgets',hq_roadmap_fund_entries:'Previous project funds',hq_project_milestones:'Project milestones',hq_project_records:'Project records',hq_project_sources:'Saved sources',hq_project_task_options:'Task details and settings',hq_project_sections:'Project structure (retained)',hq_project_settings:'Project archive settings (retained)',hq_project_dashboard_layouts:'Dashboard layouts (retained)',hq_project_planner_links:'Project / planner links',hq_task_details:'Project notes',hq_task_subtasks:'Project subtasks',hq_task_links:'Project links',test_tasks:'Existing planner tasks (retained in planner)'};
+const el=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;return n;};
+let generation=0;
+async function readBatch(batch,table){
+ let q=db.from('hq_fresh_start_archive').select('table_name,row_count,records').eq('batch_id',batch);
+ if(table)q=q.eq('table_name',table);
+ const {data,error}=await q;if(error)throw error;return data||[];
+}
+function download(data,name){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+async function load(){
+ const token=++generation;host.replaceChildren();status.textContent='Loading your archive…';
+ const {data:auth,error:authError}=await db.auth.getUser();
+ if(token!==generation)return;
+ if(authError||!auth.user){status.replaceChildren(el('span','Sign in to view your private archive. '));const a=el('a','Open Planner');a.href='./index.html#week';status.append(a);return;}
+ const {data,error}=await db.from('hq_fresh_start_archive').select('batch_id,archived_at,table_name,row_count').order('archived_at',{ascending:false});
+ if(token!==generation)return;
+ if(error){status.textContent='Could not load your archive. Try refreshing.';return;}
+ if(!data?.length){status.textContent='No fresh-start archives yet.';return;}
+ status.textContent='';
+ const groups=new Map();
+ for(const row of data){if(!groups.has(row.batch_id))groups.set(row.batch_id,[]);groups.get(row.batch_id).push(row);}
+ for(const [batch,rows] of groups){
+   const panel=el('section');panel.className='archive-panel';const date=new Date(rows[0].archived_at).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/London'});
+   panel.append(el('h2',date),el('p','Read-only copy. Your current planner, health records and project layout were retained.'));
+   const dl=el('button','Export archive (JSON)');dl.onclick=async()=>{dl.disabled=true;try{const records=await readBatch(batch);if(token===generation)download({archived_at:rows[0].archived_at,records},'HQ-archive-'+rows[0].archived_at.slice(0,10)+'.json');}catch{status.textContent='Could not export archive. Try again.';}finally{dl.disabled=false;}};panel.append(dl);
+   for(const row of rows.filter(r=>r.row_count>0)){
+     const d=el('details'),s=el('summary',(labels[row.table_name]||row.table_name)+' ('+row.row_count+')'),pre=el('pre','Open to load records.');d.append(s,pre);
+     let loaded=false;d.addEventListener('toggle',async()=>{if(!d.open||loaded)return;pre.textContent='Loading…';try{const records=await readBatch(batch,row.table_name);if(token===generation){pre.textContent=JSON.stringify(records[0]?.records||[],null,2);loaded=true;}}catch{pre.textContent='Could not load records. Close and reopen to retry.';}});panel.append(d);
+   }host.append(panel);
+ }
+}
+db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++generation;host.replaceChildren();status.textContent='Sign in to view your archive.';}});
+void load();
+</script></body></html>

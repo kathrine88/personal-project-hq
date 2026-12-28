@@ -17,6 +17,9 @@ const root=path.resolve(__dirname,'..');
     try{return r.fulfill({contentType:types[path.extname(file)],body:fs.readFileSync(file)});}catch{return r.abort();}
   });
   await page.goto('http://project.test/index.html#project/Garden');
+  await page.locator('#projectView').waitFor();
+  assert.ok(await page.locator('#projectView').evaluate(e=>e.classList.contains('workspace-hq2')));
+  assert.equal(await page.locator('#projectView .project-feature').isVisible(),false,'modern routes never flash the old project hero');
   const host=page.locator('#projectWorkspace'),grid=host.getByRole('navigation',{name:'Project dashboard cards'});
   await grid.waitFor();
   assert.equal(await grid.locator('a').count(),8);
