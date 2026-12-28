@@ -67,7 +67,7 @@ const clientModule=`export function createClient(){
  });
  await page.goto('http://project.test/master-roadmap.html');
  await page.waitForFunction(()=>document.querySelector('#planner-ring span').textContent==='33%'&&document.querySelector('#command-ring span').textContent==='50%'&&document.querySelector('#health-trend svg')&&document.querySelector('#finance-summary').textContent.includes('25%'));
- assert.equal(writes,0);assert.equal(await page.locator('.roadmap-card').count(),6);assert.equal(await page.locator('.roadmap-photo img').evaluate(i=>i.complete&&i.naturalWidth>0),true);
+ assert.equal(writes,0);assert.equal(await page.locator('.roadmap-card').count(),6);await page.waitForFunction(()=>{const i=document.querySelector('.roadmap-photo img');return i?.complete&&i.naturalWidth>0});
  assert.equal(await page.locator('#garden-ring span').textContent(),'50%');
  assert.match(await page.locator('#command-summary').textContent(),/Buy materials/);
  assert.equal(await page.locator('.roadmap-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);

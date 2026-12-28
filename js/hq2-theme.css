@@ -18,7 +18,7 @@ body :focus-visible{outline-color:var(--hq-copper)}
 #weekView .day-tasks>.week-task[data-planner-colour] .week-check span,#weekView .day-tasks>.week-task[data-planner-colour] .week-task-name-drag{color:var(--item-ink,#51453C)!important;overflow-wrap:anywhere}
 #weekView .day-tasks>.week-task[data-planner-colour].done .week-task-name-drag{opacity:.65;text-decoration:line-through}
 #weekView .day-tasks>.week-task[data-planner-colour].done{opacity:.8}
-#weekView .planner-time{font-size:12px;font-weight:600;color:var(--item-ink,#51453C);white-space:normal;min-width:33px;max-width:74px;line-height:1.2}
+#weekView .planner-time{font-size:12px;font-weight:600;color:var(--item-ink,#51453C);white-space:normal;min-width:48px;max-width:74px;line-height:1.2}
 #weekView .planner-time:empty{display:none}
 #weekView .planner-meta-button{font:600 11px/1.15 Arial,sans-serif;background:transparent;border:0;color:var(--item-ink,#652F35);padding:6px 2px;min-height:30px;flex:none;cursor:pointer}
 #weekView .week-event-row{cursor:grab}
@@ -28,7 +28,7 @@ body :focus-visible{outline-color:var(--hq-copper)}
 #weekView .planner-day-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:7px}
 #weekView .planner-day-actions button{font:600 12px Arial,sans-serif;color:#652F35;background:#FBF5EC;border:1px solid #D8C9BA;border-radius:7px;padding:7px 9px;cursor:pointer;min-height:34px}
 #weekView .planner-order-control{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:6px 0;font:12px Arial,sans-serif;color:#652F35}
-#weekView .planner-order-control select{font:12px Arial,sans-serif;border:1px solid #D8C9BA;border-radius:7px;background:#FBF5EC;color:#652F35;padding:5px 8px}
+#weekView .planner-order-control select{width:auto!important;flex:0 0 auto;font:12px Arial,sans-serif;border:1px solid #D8C9BA;border-radius:7px;background:#FBF5EC;color:#652F35;padding:5px 8px}
 .planner-detail-fields{padding:10px 11px;border:1px solid #D8C9BA;border-radius:9px;background:#F7EFE3;display:grid;gap:8px}
 .planner-detail-fields label{font:600 13px Arial,sans-serif;color:#652F35;display:grid;gap:4px}
 .planner-detail-fields input,.planner-detail-fields select{max-width:100%;width:100%;min-width:0;padding:9px 8px;border:1px solid #CEBFAF;border-radius:7px;background:#FBF5EC;font:14px Arial,sans-serif;color:#51453C}
