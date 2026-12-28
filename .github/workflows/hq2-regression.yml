@@ -38,7 +38,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/hq2" --no-audit --no-fund playwright@1.62.1 @electric-sql/pglite@0.3.14
-      - run: "$RUNNER_TEMP/hq2/node_modules/.bin/playwright" install --with-deps chromium
+      - run: |
+          "$RUNNER_TEMP/hq2/node_modules/.bin/playwright" install --with-deps chromium
       - name: Execute unit and isolated Postgres RLS regression
         run: |
           export PGLITE_MODULE="file://$RUNNER_TEMP/hq2/node_modules/@electric-sql/pglite/dist/index.js"
