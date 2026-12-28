@@ -1,0 +1,42 @@
+/* HQ 2.0 project cards share the roadmap palette, type and two-column layout. */
+#projectView.workspace-modern.workspace-hq2 > :is(.project-nav,.project-feature,.project-feedback,#projectError,.project-section-actions,#projectOverview,#projectSectionPage){display:none!important}
+#projectView.workspace-hq2 #projectWorkspace{color:#51453C}
+.hq2-project-hero{background:#652F35;color:#FBF5EC;border-radius:14px;margin:7px 0 13px;padding:18px 20px}
+.hq2-project-hero h1{font:400 clamp(25px,6vw,38px)/1.12 Georgia,serif!important;color:#FBF5EC!important;margin:0;overflow-wrap:anywhere}
+.hq2-project-hero p{margin:7px 0 0;color:#F0E3D5;font:13px/1.4 system-ui,sans-serif}
+.hq2-project-back{display:inline-block;color:#652F35!important;text-decoration:underline;text-underline-offset:3px;padding:7px 0;font:600 13px/1.35 system-ui,sans-serif}
+.hq2-dashboard-tools{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:7px 0 12px}
+.hq2-project-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 12px}
+.hq2-project-card{min-width:0;min-height:170px;display:flex;flex-direction:column;gap:9px;padding:16px;border:1px solid #D8C9BA;border-radius:14px;background:#FBF5EC;color:#51453C!important;text-decoration:none!important;overflow-wrap:anywhere}
+.hq2-project-card:hover{border-color:#B16D47;background:#FFF9F0}
+.hq2-project-card h2{font:400 clamp(17px,4.6vw,23px)/1.18 Georgia,serif!important;color:#652F35!important;margin:0 0 3px;overflow-wrap:anywhere}
+.hq2-project-ring{--progress:0%;width:86px;height:86px;background:conic-gradient(#78896D var(--progress),#E4D8C9 0);border-radius:50%;display:grid;place-items:center;align-self:center;flex:none}
+.hq2-project-ring span{width:64px;height:64px;border-radius:50%;background:#FBF5EC;display:grid;place-items:center;font:400 22px Georgia,serif;color:#294536}
+.hq2-card-number{font:400 clamp(23px,6vw,33px)/1.15 Georgia,serif;color:#294536;overflow-wrap:anywhere}
+.hq2-card-caption{font:400 12px/1.4 system-ui,sans-serif;color:#77685B;margin:0}
+.hq2-project-ring+.hq2-card-caption{text-align:center}
+.hq2-card-next{font:400 13px/1.35 system-ui,sans-serif;color:#652F35;margin:0;overflow-wrap:anywhere}
+.hq2-project-card progress{width:100%;height:8px;accent-color:#294536}
+#projectWorkspace .workspace-panel,#projectWorkspace .workspace-phase{background:#FBF5EC;border-color:#D8C9BA}
+#projectWorkspace :is(.workspace-heading h2,.workspace-panel h3,.workspace-phase summary){color:#652F35}
+#projectWorkspace .workspace-panel{margin:0}
+.hq2-card-edit-list{display:grid;gap:10px}
+.hq2-card-edit{display:grid;gap:8px;border:1px solid #D8C9BA;border-radius:10px;padding:12px;min-width:0}
+.hq2-card-edit legend{font:600 13px system-ui,sans-serif;color:#652F35}
+#hq2ScopedProjects{margin:0 0 13px}
+#hq2ScopedProjects .hq2-project-card{min-height:105px}
+#hq2NewProject{margin:0 0 10px}
+#homeView .hero h1{color:#FBF5EC!important}
+#homeView .hero .intro{color:#F0E3D5!important}
+#hq2ProjectCreate{width:min(92vw,420px);max-height:85dvh;border:1px solid #D8C9BA;border-radius:14px;background:#FBF5EC;color:#51453C;padding:18px}
+#hq2ProjectCreate form{display:grid;gap:12px}
+#hq2ProjectCreate h2{font:400 25px Georgia,serif;color:#652F35;margin:0}
+#hq2ProjectCreate input{width:100%;font-size:16px}
+@media(max-width:420px){.hq2-project-grid{gap:8px}.hq2-project-card{padding:12px;min-height:155px}.hq2-project-hero{padding:16px}.hq2-project-ring{width:76px;height:76px}.hq2-project-ring span{width:56px;height:56px;font-size:20px}}
+#projectWorkspace .hq2-dashboard-tools button{font:600 13px/1.2 system-ui,sans-serif!important;color:#652F35!important;background:#FBF5EC!important;border:1px solid #D8C9BA!important;border-radius:8px;padding:9px 12px!important;min-height:36px}
+#projectWorkspace .hq2-project-card progress{appearance:none;border:0;border-radius:8px;background:#E4D8C9;overflow:hidden}
+#projectWorkspace .hq2-project-card progress::-webkit-progress-bar{background:#E4D8C9;border-radius:8px}
+#projectWorkspace .hq2-project-card progress::-webkit-progress-value{background:#294536;border-radius:8px}
+#projectWorkspace .hq2-project-card progress::-moz-progress-bar{background:#294536;border-radius:8px}
+#homeView .hero{padding:18px 20px!important;border-radius:14px!important;margin:7px 0 13px!important}
+#homeView .hero h1{font:400 clamp(26px,6vw,38px)/1.12 Georgia,serif!important;margin:0!important}

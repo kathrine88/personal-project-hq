@@ -5,8 +5,8 @@
   "start_url": "/personal-project-hq/master-roadmap.html",
   "scope": "/personal-project-hq/",
   "display": "standalone",
-  "theme_color": "#294536",
-  "background_color": "#f1ebe2",
+  "theme_color": "#652F35",
+  "background_color": "#EEE8DE",
   "icons": [
     {
       "src": "./images/app-icon-192.png",

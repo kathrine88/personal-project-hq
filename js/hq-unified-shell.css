@@ -1,5 +1,5 @@
 /* Project HQ shared header, navigation and mobile density. 2026-11-10 */
-:root{--hq-forest:#294536;--hq-burgundy:#86514d;--hq-paper:#f1ebe2;--hq-ink:#463d36}
+:root{--hq-forest:#294536;--hq-burgundy:#652F35;--hq-paper:#EEE8DE;--hq-ink:#463d36}
 .hq-global-top{display:flex;align-items:center;justify-content:space-between;min-height:32px;margin:0 0 13px;padding:0;color:#716c62;font:400 11px Arial,sans-serif;letter-spacing:.12em}
 .hq-global-top .hq-global-label{white-space:nowrap}
 .hq-global-menu{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;background:transparent;color:#344b3d;text-decoration:none;border-radius:8px;font-size:23px;letter-spacing:0;line-height:1}

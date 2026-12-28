@@ -1,0 +1,52 @@
+name: HQ 2.0 browser regression
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'master-roadmap.html'
+      - 'roadmap-archive.html'
+      - 'js/hq2-*'
+      - 'js/weekly-planner.js'
+      - 'js/planner-details.js'
+      - 'tests/hq2-browser.cjs'
+      - 'js/project-*.js'
+      - 'js/project-*.css'
+      - 'tests/hq2-project-*'
+      - 'js/finance2*'
+      - 'tests/hq2-finance-*'
+      - 'tests/finance2.test.mjs'
+      - 'js/health2*'
+      - 'tests/health2.test.mjs'
+      - 'tests/hq2-health-*'
+      - 'tests/hq2-release-rls.test.mjs'
+      - 'migrations/20261228_hq2_health.sql'
+      - 'migrations/20261228_hq2_finance_snapshots.sql'
+      - 'tests/project-dashboard.test.mjs'
+      - 'migrations/20261228_hq2_project_dashboards.sql'
+      - 'tests/planner-details.test.mjs'
+      - 'migrations/20261228_hq2_planner_details.sql'
+      - '.github/workflows/hq2-regression.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/hq2" --no-audit --no-fund playwright@1.62.1 @electric-sql/pglite@0.3.14
+      - run: "$RUNNER_TEMP/hq2/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Execute unit and isolated Postgres RLS regression
+        run: |
+          export PGLITE_MODULE="file://$RUNNER_TEMP/hq2/node_modules/@electric-sql/pglite/dist/index.js"
+          node --test tests/*.test.mjs
+      - run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/hq2/node_modules/playwright"
+          node tests/hq2-browser.cjs
+          node tests/hq2-project-browser.cjs
+          node tests/hq2-finance-browser.cjs
+          node tests/hq2-health-browser.cjs
+          node tests/roadmap-week-sync-browser.cjs

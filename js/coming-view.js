@@ -81,7 +81,7 @@ export function createComingView({root,editor,repository,getTasks,isSignedIn,sig
     field('start_time').disabled=!dated||(event&&field('all_day').checked);
     field('start_time').required=dated&&event&&!field('all_day').checked;
     editor.querySelector('[for=comingTimeInput]').textContent=event?'Start time':'Time (optional)';
-    editor.querySelector('#comingDateHint').textContent=dated?'To-dos appear in the daily checklist; events appear above it.':'Leave the date empty to keep this in Someday. Add a date to set a time.';
+    editor.querySelector('#comingDateHint').textContent=dated?'To-dos appear in the daily checklist; events appear in the same list.':'Leave the date empty to keep this in Someday. Add a date to set a time.';
   }
   function openEditor(item=null,scheduleDate=undefined) {
     if(!isSignedIn()){signIn();return;}
@@ -134,7 +134,7 @@ export function createComingView({root,editor,repository,getTasks,isSignedIn,sig
     events:date=>eventsOn(recurringInstances(items(),date,1),date),ideas:()=>comingGroups(items()).someday,
     taskMeta:task=>state.entries?.find(e=>String(e.task_id)===String(task.id)),
     editTask(task){const item=items().find(i=>String(i.task_id)===String(task.id));if(item)openEditor(item);else{location.hash='#coming';state.error||='Reload Coming Up before editing this personal task.';render();}},
-    editEvent:openEditor,
+    editEvent:openEditor, addEvent:date=>openEditor(null,date),
     schedule(id,date){const item=items().find(i=>i.id===id);if(item)openEditor(item,date);},
     notice:()=>!isSignedIn()?'':state.error?'Coming Up is unavailable. Open Coming Up to reload; existing tasks still work.':state.loading?'Loading Coming Up…':'',
     reset(){epoch++;request++;Object.assign(state,{entries:null,loading:false,busy:false,error:'',notice:''});if(editor.open)editor.close();render();}
