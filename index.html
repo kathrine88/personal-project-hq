@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Project HQ">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" sizes="180x180" href="./images/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest?v=hq2-compact">
+  <link rel="apple-touch-icon" sizes="180x180" href="./images/apple-touch-icon.png?v=oxblood">
   <link rel="icon" type="image/png" sizes="192x192" href="./images/app-icon-192.png">
   
   <meta name="description" content="A little space for your big ideas. Organise projects and make room for what matters.">
@@ -746,7 +746,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
 }
 </style>  <link rel="stylesheet" href="./js/project-workspace.css?v=phase2">
 <link rel="stylesheet" href="./js/finance.css?v=phase3">
-<link rel="stylesheet" href="./js/hq2-theme.css?v=1"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"><link rel="stylesheet" href="./js/finance2.css?v=1"><link rel="stylesheet" href="./js/health2.css?v=1"></head>
+<link rel="stylesheet" href="./js/hq2-theme.css?v=2"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"><link rel="stylesheet" href="./js/finance2.css?v=1"><link rel="stylesheet" href="./js/health2.css?v=1"></head>
 <body>
 <main>
   <header class="masthead">
@@ -762,8 +762,9 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   <section aria-labelledby="projectsHeading">
     <h2 id="projectsHeading" class="sr-only">Your projects</h2>
     <button type="button" id="hq2NewProject" class="primary">+ New project</button>
-    <div id="hq2ScopedProjects" class="hq2-project-grid" aria-label="Individual projects"><a class="hq2-project-card" href="#project/Home%20Projects/dashboard/command"><h2>Command station</h2><p class="hq2-card-caption">Open project</p></a></div>
-    <div class="project-grid" id="projectGrid"></div>
+    <div class="project-grid" id="projectGrid" aria-label="Active projects"></div>
+    <div id="legacyProjectCards" hidden></div>
+    <details id="hq2PreviousProjects"><summary>Previous projects &amp; records</summary><div class="hq2-previous-links"><a href="#project/Christmas%20Planning">Christmas planning</a><a href="#project/Home%20Projects/details">Previous home projects</a><a href="#project/Health%20%26%20Fitness/details">Previous wellbeing records</a></div></details>
     <details id="archivedProjects" hidden><summary>Archived projects</summary><div id="archivedProjectGrid" class="project-grid"></div></details>
   </section>
   </div>
@@ -1208,19 +1209,38 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   const workspaceRepository = createWorkspaceRepository(supabase,projectRepository,moneyRepository);
   const dashboardRepository=createDashboardRepository(supabase);
   let scopedRequest=0;
+  const roomNames=new Set(['bedroom','workshop','living room']);
+  const legacyProjectNames=new Set(['Christmas Planning','Home Projects','Health & Fitness']);
+  const scopedImages={
+    'command station':'command-project.webp',
+    'living room':'home-projects.jpg',
+    'workshop':'home-projects-todo.jpg',
+    'bedroom':'bedroom-project.webp'
+  };
+  let scopedCards=[];
   function scopedLink(name,scope){
-    const a=document.createElement('a');a.className='hq2-project-card';a.href=projectDashboardRoute('Home Projects',scope);
-    const h=document.createElement('h2');h.textContent=name;const p=document.createElement('p');p.className='hq2-card-caption';p.textContent='Open project';a.append(h,p);return a;
+    const key=name.trim().toLowerCase(),a=document.createElement('a');
+    a.className='project scoped-project';a.href=projectDashboardRoute('Home Projects',scope);
+    a.dataset.scopedProject=scope;a.dataset.roomProject=String(roomNames.has(key));
+    a.setAttribute('aria-label',name+' Open project');
+    const img=document.createElement('img');img.alt='';img.width=800;img.height=600;img.decoding='async';img.src='./images/'+(scopedImages[key]||'home-projects-library.jpg');
+    const bottom=document.createElement('span');bottom.className='project-bottom';
+    const title=document.createElement('span');title.className='project-title';title.textContent=name;
+    bottom.append(title);a.append(img,bottom);return a;
+  }
+  function setScopedCards(cards){
+    scopedCards.forEach(card=>card.remove());scopedCards=cards;arrangeProjectCards();
   }
   async function refreshScopedProjects(){
-    const token=++scopedRequest,host=$('hq2ScopedProjects');
-    if(!signedIn){host.replaceChildren(scopedLink('Command station','command'));return;}
+    const token=++scopedRequest;
+    if(!signedIn){setScopedCards([scopedLink('Command station','command')]);return;}
     try{
       const snap=await projectRepository.load('Home Projects');
       if(token!==scopedRequest||!signedIn)return;
       const active=snap.sections.filter(p=>!p.archived&&!/command\s*(?:station|centre|center)/i.test(p.name));
-      host.replaceChildren(scopedLink('Command station','command'),...active.map(p=>scopedLink(p.name,p.id)));
-    }catch{/* The Command station route remains accessible even if the list cannot load. */}
+      const command=snap.sections.find(p=>/command\s*(?:station|centre|center)/i.test(p.name));
+      setScopedCards([...(command?.archived?[]:[scopedLink('Command station','command')]),...active.map(p=>scopedLink(p.name,p.id))]);
+    }catch{/* Keep the current visible links if the list cannot load. */}
   }
   $('hq2NewProject').addEventListener('click',()=>{
     if(!signedIn){signIn();return;}
@@ -1249,11 +1269,21 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   });
   let archivedProjects = new Set(), archiveRequest = 0;
   function arrangeProjectCards() {
+    const active=[],archived=$('archivedProjectGrid'),grid=$('projectGrid'),legacy=$('legacyProjectCards');
     for (const project of projects) {
       const card = [...document.querySelectorAll('.project[data-project]')].find(node=>node.dataset.project===project.value);
-      if (card) $(archivedProjects.has(project.value)?'archivedProjectGrid':'projectGrid').append(card);
+      if (!card) continue;
+      if(legacyProjectNames.has(project.value))legacy.append(card);
+      else if(archivedProjects.has(project.value))archived.append(card);
+      else active.push(card);
     }
-    $('archivedProjects').hidden = !archivedProjects.size;
+    const garden=active.filter(card=>card.dataset.project==='Garden');
+    const rest=active.filter(card=>card.dataset.project!=='Garden');
+    const command=scopedCards.filter(card=>card.dataset.scopedProject==='command');
+    const otherScoped=scopedCards.filter(card=>card.dataset.scopedProject!=='command'&&card.dataset.roomProject!=='true');
+    const rooms=scopedCards.filter(card=>card.dataset.roomProject==='true');
+    grid.append(...garden,...command,...rest,...otherScoped,...rooms);
+    $('archivedProjects').hidden=!archived.children.length;
   }
   async function refreshArchivedProjects() {
     const request = ++archiveRequest;
@@ -1391,8 +1421,9 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     $("projectGrid").append(button);
     $("newProject").add(new Option(project.value, project.value));
   });
+  setScopedCards([scopedLink("Command station","command")]);
   function updateSelection() {
-    document.querySelectorAll(".project").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.project === selected)));
+    document.querySelectorAll(".project[data-project]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.project === selected)));
     $("taskHeading").textContent = selected ? projectName(selected) + " tasks" : "My project tasks";
     $("allProjects").hidden = !selected;
   }

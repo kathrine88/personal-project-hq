@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#652F35">
   <title>Master Roadmap · Personal Project HQ</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=hq2">
-  <link rel="apple-touch-icon" href="./images/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest?v=hq2-compact">
+  <link rel="apple-touch-icon" href="./images/apple-touch-icon.png?v=oxblood">
   <link rel="stylesheet" href="./js/hq-unified-shell.css?v=hq2">
-  <link rel="stylesheet" href="./js/hq2-roadmap.css?v=1">
+  <link rel="stylesheet" href="./js/hq2-roadmap.css?v=2">
   <script>
     // Preserve links from Explore and any previously saved task deep link.
     if (new URLSearchParams(location.search).has('roadmapTask')) location.replace('./roadmap-archive.html'+location.search);
@@ -31,8 +31,8 @@
   <section class="roadmap-grid" aria-label="Your dashboards">
     <a class="roadmap-card planner-card" href="./index.html#week">
       <h2>Planner</h2>
-      <div class="roadmap-ring" id="planner-ring" role="img" aria-label="Weekly completion not yet loaded"><span>—</span></div>
-      <p class="metric-caption" id="planner-label">Weekly task progress</p>
+      <div class="compact-progress"><div class="roadmap-ring" id="planner-ring" role="img" aria-label="Weekly completion not yet loaded"><span>—</span></div>
+      <p class="metric-caption" id="planner-label">Weekly task progress</p></div>
       <p class="heart-line" id="planner-next">♡ Your week at a glance</p>
     </a>
     <a class="roadmap-card" href="./index.html#wellbeing">
@@ -61,6 +61,6 @@
     <button id="roadmap-refresh" type="button">Refresh</button>
   </footer>
 </main>
-<script type="module" src="./js/hq2-roadmap.js?v=4"></script>
+<script type="module" src="./js/hq2-roadmap.js?v=5"></script>
 <script defer src="./js/update-notice.js?v=20261110-update1"></script>
 </body></html>

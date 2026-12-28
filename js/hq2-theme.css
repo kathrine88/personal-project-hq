@@ -40,3 +40,63 @@ body :focus-visible{outline-color:var(--hq-copper)}
 .hq2-detail-dialog .dialog-buttons{display:flex;gap:10px;flex-wrap:wrap}
 .hq2-detail-dialog .dialog-buttons button{border:1px solid #D8C9BA;border-radius:8px;padding:10px 14px}
 .hq2-detail-dialog .dialog-buttons .primary{border:0}
+
+/* HQ 2.1: compact oxblood planner; leave item-specific pale tags untouched. */
+body #weekView #currentWeek.week-today,
+body #weekView #weekSomeday.week-someday,
+body #weekView .week-someday-schedule{background:var(--hq-oxblood)!important;border-color:var(--hq-oxblood)!important;color:var(--hq-ivory)!important}
+body #weekView .week-tools>a,body #weekView #weekRange,body #weekView .week-arrow,
+body #weekView .week-day>h3,body #weekView .week-day>h3 time small,
+body #weekView .week-day .wellbeing-day-button,body #weekView .week-day .wellbeing-day-button svg,
+body #weekView .week-day-toggle,body #weekView .week-day-toggle span,body #weekView .day-add,
+body #weekView .today-completed-toggle,body #weekView .planner-day-actions button,
+body #weekView .week-someday-detail-toggle{color:var(--hq-oxblood)!important}
+body #hq-explore-shortcut{color:var(--hq-oxblood)!important}
+body #weekView #weekDays>.week-day.is-today{box-shadow:inset 3px 0 var(--hq-oxblood)!important}
+body #weekView .today-focus{background:#E9DFD2!important;color:var(--hq-oxblood)!important}
+body #weekView input[type=checkbox]{accent-color:var(--hq-oxblood)}
+#projectGrid .scoped-project{--base:var(--hq-oxblood);text-decoration:none}
+#projectGrid .scoped-project[data-room-project="true"]{--base:#4E4636}
+#projectGrid .scoped-project .project-title{color:#F4EEE4}
+#projectGrid .scoped-project .project-bottom{justify-content:center}
+#projectGrid .project.other,#archivedProjectGrid .project.other{--base:#655143}
+#hq2PreviousProjects{margin:13px 0;color:var(--hq-oxblood);font-size:12px}
+#hq2PreviousProjects summary{cursor:pointer;padding:8px 0}
+.hq2-previous-links{display:grid;gap:8px;padding:5px 0 10px}
+.hq2-previous-links a{color:var(--hq-oxblood);text-underline-offset:3px}
+@media(max-width:650px){
+ body #weekView .week-top{margin-bottom:2px!important}
+ body #weekView #weekHeading{font-size:24px!important}
+ body #weekView #weekSomeday.week-someday:not([open]),
+ body #weekView #weekSomeday.week-someday:not([open])>summary{min-height:34px!important}
+ body #weekView .week-day{padding:6px 8px!important;gap:3px!important}
+ body #weekView .week-day>h3{margin:1px 0!important}
+ body #weekView .week-day>h3,body #weekView .week-day>h3 time>span{font-size:14px!important}
+ body #weekView .week-day-toggle{font-size:11px!important}
+ body #weekView .week-day .day-content{padding:0!important;margin-top:0!important}
+ body #weekView .day-tasks{gap:3px!important;margin:3px 0!important}
+ body #weekView .day-tasks>.week-task,
+ body #weekView .day-tasks>.week-task[data-planner-colour]{min-height:33px!important;margin:0!important;padding:3px 7px!important;gap:5px!important;border-radius:7px!important;font-size:12px!important;line-height:1.25!important}
+ body #weekView .day-tasks>.week-task .week-check{gap:7px!important}
+ body #weekView .day-tasks>.week-task .week-check span,
+ body #weekView .day-tasks>.week-task .week-task-name-drag{font-size:12.5px!important;line-height:1.28!important}
+ body #weekView .day-tasks>.week-task .week-check input[type=checkbox]{width:17px!important;height:17px!important;min-width:17px!important;min-height:17px!important;margin:0!important;flex:none}
+ body #weekView .planner-time{font-size:10px!important}
+ body #weekView .planner-meta-button{font-size:10px!important;min-height:28px!important;padding:3px 2px!important}
+ body #weekView .week-event-row .week-event strong{font-size:12px!important}
+ body #weekView .today-focus{padding:5px 8px!important;margin:3px 0 2px!important;font-size:11px!important}
+ body #weekView .today-completed-toggle{margin-top:2px!important;padding:6px 4px!important;font-size:11px!important;min-height:28px!important}
+ body #weekView .planner-day-actions{margin-top:3px!important;gap:4px!important}
+ body #weekView .planner-day-actions button{min-height:29px!important;padding:4px 7px!important;font-size:11px!important}
+ body #weekView .planner-order-control{margin:3px 0!important;font-size:11px!important}
+ body #weekView .planner-order-control select{font-size:11px!important;padding:4px 6px!important}
+}
+body #weekView .week-day>h3 time>span{color:var(--hq-oxblood)!important}
+@media(max-width:650px){
+ body #weekView .day-tasks>.week-task .week-check{min-height:26px!important}
+}
+#projectGrid .scoped-project .project-title{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+@media(max-width:650px){
+ body #weekView #weekDays .week-day:not(.is-collapsed)>.day-content{padding-top:3px!important}
+ body #weekView .planner-order-control select{min-height:31px!important;height:31px!important}
+}

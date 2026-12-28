@@ -96,7 +96,7 @@ async function garden(token){
    ring('garden-ring',p.percent,'Garden completion');text('garden-label',p.total?p.completed+' of '+p.total+' complete':'Not started');
    const phases=ws.phases.filter(x=>!x.archived).map(x=>({phase:x,stats:cardStats(ws,'all',{kind:'tasks',phase:x.id})})).filter(x=>x.stats.total);
    const selected=phases.filter(x=>/shed|patio|pond/i.test(x.phase.name));
-   for(const {phase,stats} of (selected.length?selected:phases).slice(0,3))bar(host,phase.name,stats.percent+'%',stats.percent);
+   for(const {phase,stats} of (selected.length?selected:phases).slice(0,2))bar(host,phase.name,stats.percent+'%',stats.percent);
    if(!phases.length)host.append(node('p','No area milestones yet','metric-caption'));
    return;
  }
@@ -106,7 +106,7 @@ async function garden(token){
  ring('garden-ring',p.total?p.percent:null,'Garden completion');text('garden-label',p.label);
  const list=ordered(visibleSections).filter(s=>data.milestones.some(m=>m.section_id===s.id));
  const preferred=list.filter(s=>/shed|patio|pond/i.test(s.name));
- for(const s of (preferred.length?preferred:list).slice(0,3)){
+ for(const s of (preferred.length?preferred:list).slice(0,2)){
    const q=progress(data.milestones.filter(m=>m.section_id===s.id));bar(host,s.name,q.percent+'%',q.percent);
  }
  if(!list.length)host.append(node('p','No milestones yet','metric-caption'));
@@ -119,7 +119,7 @@ async function command(token){
    if(!s||s.archived){ring('command-ring',null,'Command station progress');text('command-label',s?'Archived':'Not set up yet');heart(host,s?'Restore command station':'Set up command station');return;}
    const c={kind:'tasks',phase:''},p=cardStats(ws,'command',c),tasks=scopedRows(ws,'command',c);
    ring('command-ring',p.percent,'Command station completion');text('command-label',p.total?p.completed+' of '+p.total+' complete':'Not started');
-   for(const t of tasks.filter(x=>!x.completed&&!x.optional&&!['deferred','cancelled'].includes(x.status)).slice(0,3))heart(host,t.title);
+   for(const t of tasks.filter(x=>!x.completed&&!x.optional&&!['deferred','cancelled'].includes(x.status)).slice(0,1))heart(host,t.title);
    if(!tasks.some(x=>!x.completed&&!x.optional&&!['deferred','cancelled'].includes(x.status)))host.append(node('p',p.total?'All tasks complete':'No tasks yet','metric-caption'));
    return;
  }
@@ -130,7 +130,7 @@ async function command(token){
  $('command-card').href='./index.html'+projectDashboardRoute('Home Projects','command');
  const tasks=ordered(data.milestones.filter(m=>m.section_id===s.id)),p=progress(tasks);
  ring('command-ring',p.total?p.percent:null,'Command station completion');text('command-label',p.label);
- for(const t of tasks.filter(m=>!m.completed).slice(0,3))heart(host,t.name);
+ for(const t of tasks.filter(m=>!m.completed).slice(0,1))heart(host,t.name);
  if(!tasks.some(m=>!m.completed))host.append(node('p',p.total?'All tasks complete':'No tasks yet','metric-caption'));
 }
 async function refresh(){

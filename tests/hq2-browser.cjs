@@ -74,7 +74,9 @@ const clientModule=`export function createClient(){
  assert.match(await page.locator('#command-summary').textContent(),/Buy materials/);
  assert.equal(await page.locator('.roadmap-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
- await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(artifacts,'hq2-roadmap.png'),fullPage:true});
+ await page.setViewportSize({width:390,height:790});
+ assert.ok(await page.locator('.roadmap-photo').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'all six cards fit a phone-sized viewport');
+ await page.screenshot({path:path.join(artifacts,'hq2-roadmap.png'),fullPage:true});
  await page.locator('.planner-card').click();
  const day=page.locator('[data-date="'+date+'"]'),tasks=day.locator('.day-tasks > .week-task');
  await page.waitForFunction(()=>document.querySelector('[data-item-key="task:1"] .planner-time')&&document.querySelector('.week-event-row'));
@@ -83,6 +85,9 @@ const clientModule=`export function createClient(){
  assert.equal(await day.locator('[data-item-key="task:2"]').getAttribute('data-planner-colour'),'beige');
  await page.locator('#plannerOrder').selectOption('time');
  assert.deepEqual((await tasks.evaluateAll(els=>els.filter(e=>!e.classList.contains('done')).map(e=>e.dataset.itemKey))),['task:1','event:'+eventId+':'+date,'task:2']);
+ assert.equal(await page.locator('#currentWeek').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(101, 47, 53)');
+ assert.equal(await page.locator('#weekSomeday').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(101, 47, 53)');
+ assert.ok(await day.locator('[data-item-key="task:1"]').evaluate(e=>e.getBoundingClientRect().height<=42),'compact single line task row');
  await page.screenshot({path:path.join(artifacts,'hq2-planner.png'),fullPage:true});
  // New task: schedule directly from the task form.
  await day.locator('.day-add').click();const editor=page.locator('#taskEditor');

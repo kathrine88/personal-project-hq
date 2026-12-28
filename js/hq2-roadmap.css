@@ -41,3 +41,58 @@ a.roadmap-card:hover{border-color:#A88B77;background:#FFF9F0}a.roadmap-card:focu
 .roadmap-footer a{text-underline-offset:3px}
 @media(min-width:700px){.roadmap-grid{gap:16px}.roadmap-card{min-height:244px;padding:23px 24px}.roadmap-card h2{font-size:23px}.roadmap-photo{padding:0}.roadmap-ring{width:113px;height:113px}.roadmap-ring span{width:87px;height:87px}}
 @media(max-width:400px){.roadmap-home{padding:10px 10px 25px}.roadmap-grid{gap:8px}.roadmap-card{padding:13px 11px;gap:9px;min-height:206px}.roadmap-card h2{font-size:18px}.roadmap-photo{padding:0}.metric-caption,.heart-line,.bar-label{font-size:12px}.compact-progress{gap:7px}.roadmap-ring.small{width:57px;height:57px}.roadmap-ring.small span{width:44px;height:44px;font-size:16px}}
+
+/* Compact mobile dashboard. Keep all six panels (including the botanical photo)
+   in view on a typical phone, while allowing unusually long stats to wrap. */
+@media(max-width:699px){
+ .roadmap-home{padding:8px 10px 20px}
+ .roadmap-home .hq-global-top{min-height:26px;margin-bottom:3px}
+ .roadmap-home .roadmap-nav{margin-bottom:6px!important}
+ .roadmap-home .roadmap-nav a{padding:7px 2px!important}
+ .roadmap-hero{padding:12px 14px;margin:5px 0 9px;border-radius:12px}
+ .roadmap-hero h1{font-size:clamp(23px,6.3vw,29px);margin:0 0 4px}
+ .roadmap-hero p{font-size:11.5px}
+ .roadmap-grid{gap:7px}
+ .roadmap-card{padding:10px;gap:7px;min-height:141px;border-radius:12px}
+ .roadmap-card h2{font-size:clamp(16px,4.65vw,19px);line-height:1.13}
+ .compact-progress{gap:7px}
+ .roadmap-ring,.roadmap-ring.small{width:49px;height:49px;margin:0}
+ .roadmap-ring span,.roadmap-ring.small span{width:38px;height:38px;font-size:16px}
+ .planner-card .roadmap-ring{width:66px;height:66px}
+ .planner-card .roadmap-ring span{width:51px;height:51px;font-size:21px}
+ .planner-card .metric-caption,.planner-card .heart-line{text-align:left}
+ .planner-card .heart-line{margin-top:0}
+ .metric-caption,.trend-area .metric-caption,.heart-line,.bar-label{font-size:11px;line-height:1.28}
+ .metric-large{font-size:24px}
+ .trend-area{gap:4px;min-height:0}
+ .roadmap-detail{gap:3px;padding-top:5px}
+ .roadmap-bars{gap:4px}
+ .bar-line{gap:2px}
+ .bar-label{gap:3px}
+ .bar-label b{font-size:11px;white-space:normal;text-align:right;overflow-wrap:anywhere}
+ .bar-track{height:4px}
+ #garden-summary .bar-label span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+ #command-summary .heart-line,#health-summary .heart-line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ .roadmap-photo{padding:0;min-height:141px}
+ .roadmap-footer{padding-top:8px;font-size:11px}
+ .roadmap-footer button{padding:6px 10px}
+}
+@media(max-width:350px){
+ .roadmap-card{padding:8px;gap:5px;min-height:135px}
+ .roadmap-photo{padding:0}
+ .planner-card .roadmap-ring{width:54px;height:54px}
+ .planner-card .roadmap-ring span{width:42px;height:42px;font-size:18px}
+ .roadmap-card h2{font-size:16px}
+}
+/* Use the available phone height without pushing the image below the fold. */
+@media(min-width:351px) and (max-width:699px){
+ .roadmap-card{min-height:clamp(141px,calc((100dvh - 220px)/3),170px);padding:11px;gap:8px}
+ .roadmap-photo{padding:0}
+ .roadmap-ring.small{width:53px;height:53px}
+ .roadmap-ring.small span{width:41px;height:41px;font-size:17px}
+ .planner-card .roadmap-ring{width:74px;height:74px}
+ .planner-card .roadmap-ring span{width:57px;height:57px;font-size:23px}
+ .metric-caption,.trend-area .metric-caption,.heart-line,.bar-label,.bar-label b{font-size:12px}
+ .roadmap-card h2{font-size:clamp(17px,4.7vw,19px)}
+ .roadmap-hero{padding:14px 14px}
+}
