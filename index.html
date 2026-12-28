@@ -746,7 +746,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
 }
 </style>  <link rel="stylesheet" href="./js/project-workspace.css?v=phase2">
 <link rel="stylesheet" href="./js/finance.css?v=phase3">
-<link rel="stylesheet" href="./js/hq2-theme.css?v=1"></head>
+<link rel="stylesheet" href="./js/hq2-theme.css?v=1"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"></head>
 <body>
 <main>
   <header class="masthead">
@@ -757,11 +757,12 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   <nav id="accountMenu" aria-label="Account" hidden><button id="showLogin" class="text-button">Sign in</button><button id="logout" class="text-button" hidden>Sign out</button></nav>
   <div id="homeView">
   <section class="hero" aria-labelledby="pageTitle">
-    <h1 id="pageTitle">Make room for<br>everything.</h1>
-    <p class="intro">Ideas, projects and all the things in between.</p>
+    <h1 id="pageTitle">Your projects</h1>
   </section>
   <section aria-labelledby="projectsHeading">
     <h2 id="projectsHeading" class="sr-only">Your projects</h2>
+    <button type="button" id="hq2NewProject" class="primary">+ New project</button>
+    <div id="hq2ScopedProjects" class="hq2-project-grid" aria-label="Individual projects"><a class="hq2-project-card" href="#project/Home%20Projects/dashboard/command"><h2>Command station</h2><p class="hq2-card-caption">Open project</p></a></div>
     <div class="project-grid" id="projectGrid"></div>
     <details id="archivedProjects" hidden><summary>Archived projects</summary><div id="archivedProjectGrid" class="project-grid"></div></details>
   </section>
@@ -993,8 +994,9 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { readLibraryRoute } from "./js/source-core.js?v=20261026-uploads";
   import { createProjectView } from "./js/project-view.js?v=phase2";
   import { createProjectRepository } from "./js/project-repository.js?v=20261026-projects";
-  import { projectRoute, readProjectRoute } from "./js/project-core.js?v=phase2";
+  import { projectRoute, readProjectRoute, projectDashboardRoute } from "./js/project-core.js?v=phase2";
   import { createWorkspaceRepository } from "./js/project-workspace-repository.js?v=phase2";
+  import { createDashboardRepository } from "./js/project-dashboard-repository.js";
   import { createProjectWorkspace } from "./js/project-workspace-view.js?v=phase2";
   import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
   import { createPushSettings } from "./js/push-settings.js?v=phase1";
@@ -1195,6 +1197,47 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   const moneyRepository = createMoneyRepository(supabase);
   const projectRepository = createProjectRepository(supabase);
   const workspaceRepository = createWorkspaceRepository(supabase,projectRepository,moneyRepository);
+  const dashboardRepository=createDashboardRepository(supabase);
+  let scopedRequest=0;
+  function scopedLink(name,scope){
+    const a=document.createElement('a');a.className='hq2-project-card';a.href=projectDashboardRoute('Home Projects',scope);
+    const h=document.createElement('h2');h.textContent=name;const p=document.createElement('p');p.className='hq2-card-caption';p.textContent='Open project';a.append(h,p);return a;
+  }
+  async function refreshScopedProjects(){
+    const token=++scopedRequest,host=$('hq2ScopedProjects');
+    if(!signedIn){host.replaceChildren(scopedLink('Command station','command'));return;}
+    try{
+      const snap=await projectRepository.load('Home Projects');
+      if(token!==scopedRequest||!signedIn)return;
+      const active=snap.sections.filter(p=>!p.archived&&!/command\s*(?:station|centre|center)/i.test(p.name));
+      host.replaceChildren(scopedLink('Command station','command'),...active.map(p=>scopedLink(p.name,p.id)));
+    }catch{/* The Command station route remains accessible even if the list cannot load. */}
+  }
+  $('hq2NewProject').addEventListener('click',()=>{
+    if(!signedIn){signIn();return;}
+    if(document.getElementById('hq2ProjectCreate'))return;
+    const dialog=document.createElement('dialog');dialog.id='hq2ProjectCreate';
+    dialog.innerHTML='<form><h2>New project</h2><label>Project name<input name="name" required maxlength="200" autocomplete="off"></label><p class="editor-hint">Start with a simple dashboard of tasks, purchases, measurements and decisions.</p><p class="editor-error" role="alert"></p><div class="workspace-actions"><button type="button" class="project-control">Cancel</button><button class="primary" type="submit">Create project</button></div></form>';
+    const form=dialog.querySelector('form'),input=form.elements.name;
+    dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    let saving=false;
+    dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();if(saving)return;const name=input.value.trim();if(!name)return;
+      const token=authVersion,id=crypto.randomUUID();saving=true;[...form.elements].forEach(x=>x.disabled=true);
+      try{
+        const data=await projectRepository.load('Home Projects');
+        if(token!==authVersion||!signedIn)throw Error('Your session changed. Sign in again.');
+        if(data.sections.some(p=>p.name.trim().toLowerCase()===name.toLowerCase()))throw Error('A project with this name already exists.');
+        await projectRepository.save('Home Projects',data.revision,'save_section',{id,name});
+        if(token!==authVersion||!signedIn)return;
+        dialog.close();void refreshScopedProjects();location.hash=projectDashboardRoute('Home Projects',id);
+      }catch(err){form.querySelector('[role=alert]').textContent=err.message||'Could not create project.';}
+      finally{saving=false;[...form.elements].forEach(x=>x.disabled=false);}
+    });
+    document.body.append(dialog);dialog.showModal();
+  });
   let archivedProjects = new Set(), archiveRequest = 0;
   function arrangeProjectCards() {
     for (const project of projects) {
@@ -1207,21 +1250,21 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     const request = ++archiveRequest;
     if (!signedIn) {
       archivedProjects.clear();
-      arrangeProjectCards();
+      arrangeProjectCards();void refreshScopedProjects();
       return;
     }
     try {
       const values=await workspaceRepository.archived();
       if (request!==archiveRequest || !signedIn) return;
       archivedProjects = new Set(values);
-      arrangeProjectCards();
+      arrangeProjectCards();void refreshScopedProjects();
       renderTasks();
     } catch { /* Projects remain accessible when the workspace migration is unavailable. */ }
   }
   const workspace = createProjectWorkspace({
-    host:$('projectWorkspace'),overall:$('projectWorkspaceOverall'),repository:workspaceRepository,
+    host:$('projectWorkspace'),overall:$('projectWorkspaceOverall'),repository:workspaceRepository,dashboardRepository,
     isSignedIn:()=>signedIn,onSaved:()=>loadTasks(),onArchive:()=>void refreshArchivedProjects(),
-    onAvailable:available=>$('projectView').classList.toggle('workspace-modern',available),
+    onAvailable:available=>{ $('projectView').classList.toggle('workspace-modern',available);$('projectView').classList.toggle('workspace-hq2',available); },
     openLegacy:()=>{const current=readProjectRoute(location.hash);if(current)location.hash=projectRoute(current.project,'details');}
   });
   window.addEventListener('pageshow',()=>{void workspace.refresh();});
@@ -1292,7 +1335,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     if (projectActive) {
       selected = projectActive.project; $("newProject").value = selected; updateSelection(); renderTasks();
       projectView.open(projectActive);
-      if (!projectActive.section && !projectActive.legacy) workspace.open(projectActive.project);
+      if (!projectActive.section && !projectActive.legacy && projectActive.project!=='Health & Fitness') workspace.open(projectActive.project,projectActive.scope||'all',projectActive.card||'');
       else workspace.close();
     } else {projectView.close();workspace.close();}
     for (const [id, active] of [['homeLink', homeActive || !!projectActive || !!libraryActive], ['weekLink', weekActive || routinesActive || mealsActive], ['moneyLink', moneyActive], ['comingLink', comingActive], ['remindersLink', remindersActive]]) {
@@ -1303,7 +1346,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     if (mealsActive) mealPlanner.open(planner.getWeek());
     if (moneyActive) {moneyView.open(location.hash);if(signedIn)$("moneyReload").click();}
     if (remindersActive) remindersView.open(location.hash);
-    if (focus) { const target = $(weekActive ? 'weekHeading' : routinesActive ? 'routinesHeading' : mealsActive ? 'mealHeading' : moneyActive ? 'moneyHeading' : projectActive ? 'projectHeading' : libraryActive ? 'sourceHeading' : comingActive ? 'comingHeading' : remindersActive ? 'remindersHeading' : 'pageTitle'); target.tabIndex = -1; target.focus(); }
+    if (focus) { const target = (projectActive && $('projectView').classList.contains('workspace-hq2') && $('projectWorkspace').querySelector('h1')) || $(weekActive ? 'weekHeading' : routinesActive ? 'routinesHeading' : mealsActive ? 'mealHeading' : moneyActive ? 'moneyHeading' : projectActive ? 'projectHeading' : libraryActive ? 'sourceHeading' : comingActive ? 'comingHeading' : remindersActive ? 'remindersHeading' : 'pageTitle'); target.tabIndex = -1; target.focus(); }
   }
   window.addEventListener('hashchange', () => showView(true));
   $("retryExtras").addEventListener('click', () => runOperation('Loading routines...', loadTasks));
@@ -1317,7 +1360,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     button.setAttribute("aria-pressed", "false");
     button.innerHTML = '<img alt="" width="800" height="600" decoding="async"><span class="project-bottom"><span class="project-title"></span><span class="project-note"></span></span>';
     button.querySelector("img").src = project.image;
-    button.querySelector(".project-title").textContent = `0${index + 1} / ${project.name}`;
+    button.querySelector(".project-title").textContent = project.name;
     button.querySelector(".project-note").textContent = project.note;
     button.addEventListener("click", () => {
       selected = project.value;

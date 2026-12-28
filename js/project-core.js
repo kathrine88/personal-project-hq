@@ -1,12 +1,25 @@
+import { validScope, CARD_ID } from './project-dashboard-core.js';
 export const PROJECT_KEYS = ['Garden','Book Nook','Christmas Planning','Health & Fitness','Home Projects','Other'];
 export function projectRoute(project, section = '') {
   return '#project/' + encodeURIComponent(project) + (section ? '/' + encodeURIComponent(section) : '');
 }
+export function projectDashboardRoute(project, scope='all') {
+  return scope==='all'?projectRoute(project):projectRoute(project)+'/dashboard/'+encodeURIComponent(scope);
+}
+export function projectCardRoute(project,scope,card) {
+  return projectRoute(project)+'/card/'+encodeURIComponent(scope)+'/'+encodeURIComponent(card);
+}
 export function readProjectRoute(hash) {
   const parts = hash.slice(1).split('/');
-  if (parts[0] !== 'project' || parts.length < 2 || parts.length > 3) return null;
+  if (parts[0] !== 'project' || parts.length < 2 || parts.length > 5) return null;
   try {
     const project = decodeURIComponent(parts[1]), section = parts[2] ? decodeURIComponent(parts[2]) : '';
+    if (PROJECT_KEYS.includes(project) && project!=='Health & Fitness' && ['dashboard','card'].includes(section)) {
+      const scope=parts[3]&&decodeURIComponent(parts[3]),card=parts[4]&&decodeURIComponent(parts[4]);
+      if (!scope||!validScope(project,scope)||section==='dashboard'&&parts.length!==4||section==='card'&&(parts.length!==5||!CARD_ID.test(card||''))) return null;
+      return {project,section:'',scope,card:card||''};
+    }
+    if(parts.length>3)return null;
     if (PROJECT_KEYS.includes(project) && section === 'details') return {project,section:'',legacy:true};
     if (!PROJECT_KEYS.includes(project) || (section && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(section))) return null;
     return {project, section};

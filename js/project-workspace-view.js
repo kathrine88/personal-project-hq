@@ -1,6 +1,8 @@
 import { WORKSPACE_TABS, TASK_STATES, SHOP_STATES, WEATHER, activeItem, workspaceRows,
   workspaceProgress, filterWorkspaceRows, remainingShopping } from './project-workspace-core.js';
 import { gbp, newMoneyId, parsePounds, poundsInput, safeSource } from './money-core.js?v=phase2';
+import { defaultCards, cleanDashboardCards, DASHBOARD_KINDS, METRICS, scopePhase, cardPhase, cardStats, scopedRows, systemCard } from './project-dashboard-core.js';
+import { projectDashboardRoute, projectCardRoute } from './project-core.js';
 import { libraryRoute } from './source-core.js?v=20261026-uploads';
 
 const RECORD_FIELDS = {
@@ -64,9 +66,26 @@ function progress(parent, rows, label) {
 }
 const tagsOf = s => [...new Set(s.split(',').map(tag=>tag.trim()).filter(Boolean))];
 
-export function createProjectWorkspace({host,overall,repository,isSignedIn,onSaved,onArchive,onAvailable,openLegacy}) {
+export function createProjectWorkspace({host,overall,repository,isSignedIn,onSaved,onArchive,onAvailable,openLegacy,dashboardRepository=null}) {
   let project = '', data = null, epoch = 0, loading = false, failure = '', busy = false;
   let tab = 'tasks', filters = initialFilters(), target = '', modal;
+  let scope='all', cardId='', layout=null, layoutError='', activeCard=null, scopedPhase=null;
+  let pendingFocus=null;
+  const cards=()=>layout||defaultCards(project,scope);
+  const title=()=>scope==='command'?'Command station':scope!=='all'?(scopePhase(data,scope)?.name||'Project'):project==='Christmas Planning'?'Christmas':project;
+  const dashboardHref=()=>projectDashboardRoute(project,scope);
+  const cardHref=id=>projectCardRoute(project,scope,id);
+  function routeTo(id){location.hash=cardHref(id);}
+  function configureRoute() {
+    if(!dashboardRepository||!data)return;
+    activeCard=cardId?(cards().find(c=>c.id===cardId)||systemCard(cardId)):null;
+    scopedPhase=activeCard?cardPhase(data,scope,activeCard):scopePhase(data,scope);
+    tab=activeCard?.kind||'tasks';
+    filters=initialFilters();
+    if(scopedPhase?.id){filters.phase=scopedPhase.id;if(scopedPhase.archived)filters.status='archived';}
+    if(pendingFocus){filters.status='all';filters.phase=pendingFocus.phase||'none';target=pendingFocus.item;expanded.add(tab+':'+filters.phase);pendingFocus=null;}
+  }
+
   const expanded = new Set();
   const focusItem = () => {
     if (!target) return;
@@ -84,16 +103,27 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
     loading = true;
     if (!data) render();
     try {
-      const snapshot = await repository.load(project);
+      const loadedProject=project,loadedScope=scope;
+      const snapshot = await repository.load(loadedProject);
+      if(token!==epoch)return;
+      let savedLayout=null,configFailure='';
+      if(dashboardRepository) {
+        try {savedLayout=await dashboardRepository.load(loadedProject,loadedScope);}
+        catch(error){configFailure=error.message;}
+      }
       if (token!==epoch) return;
-      changed = changed || JSON.stringify(snapshot) !== JSON.stringify(previous);
+      changed = changed || JSON.stringify(snapshot) !== JSON.stringify(previous) || JSON.stringify(savedLayout)!==JSON.stringify(layout) || configFailure!==layoutError;
+      const oldPhase=scopedPhase?.id;
+      const previousCard=activeCard?.id||'';
+      layout=savedLayout;layoutError=configFailure;
       data = snapshot;
+      if(dashboardRepository&&(!previous||cardId!==previousCard||oldPhase!==cardPhase(data,scope,activeCard||{phase:''})?.id))configureRoute();
       failure = '';
       onAvailable(true);
     } catch (error) {
       if (token===epoch) failure = error.message;
     } finally {
-      if (token===epoch) { loading=false; if (changed || failure!==previousFailure) render(); }
+      if (token===epoch) { loading=false; if (force || changed || failure!==previousFailure) render(); }
     }
   }
 
@@ -111,6 +141,10 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
   }
 
   function showTab(next, phase = '', item = '') {
+    if(dashboardRepository){
+      pendingFocus=item?{phase,item}:null;
+      routeTo('system-'+next);return;
+    }
     tab=next;
     filters=initialFilters();
     if (item) {
@@ -188,7 +222,8 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
     },(p,name)=>repository.phase(p,row,'name',name));
   }
 
-  const phaseOptions = row => [
+  const phaseOptions = row => scopedPhase?[ [scopedPhase.id,scopedPhase.name] ]:[
+
     ...(row?.milestone_id ? [] : [['','No phase']]),
     ...data.phases.map(p=>[p.id,p.name+(p.archived?' (archived)':'')])
   ];
@@ -200,7 +235,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
       const title=field(form,'title',kind==='shopping'?'Item name':'Name',row?.title);
       title.required=true;
       title.maxLength=500;
-      const phase=field(form,'phase','Phase',row?.phase_id || phaseId,'select',phaseOptions(row));
+      const phase=field(form,'phase','Phase',row?.phase_id || scopedPhase?.id || phaseId,'select',phaseOptions(row));
       const optional=field(form,'optional','Optional',row?.optional,'checkbox');
       if (kind==='tasks') return taskFields(form,row,title,phase,optional);
       if (kind==='shopping') return shoppingFields(form,row,title,phase,optional);
@@ -321,7 +356,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
 
   function updateFilter(name,value) {
     filters[name]=value;
-    if (name==='status') filters.phase='';
+    if (name==='status') filters.phase=scopedPhase?.id||'';
     render();
     host.querySelector('[name="filter-'+name+'"]')?.focus({preventScroll:true});
   }
@@ -333,10 +368,12 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
     status.addEventListener('change',()=>updateFilter('status',status.value));
     const archived=filters.status==='archived';
     const phase=field(group,'filter-phase','Phase',filters.phase,'select',[
-      ['','All phases'],...data.phases.filter(p=>p.archived===archived).map(p=>[p.id,p.name]),
+      ['','All phases'],...data.phases.filter(p=>Boolean(p.archived)===archived).map(p=>[p.id,p.name]),
       ...(!archived?[['none','No phase']]:[])
     ]);
     phase.addEventListener('change',()=>updateFilter('phase',phase.value));
+    if(scopedPhase){phase.replaceChildren(new Option(scopedPhase.name,scopedPhase.id));phase.value=scopedPhase.id;phase.disabled=true;}
+
     if (kind==='tasks') {
       const weather=field(group,'filter-weather','Conditions',filters.weather,'select',[['','All conditions'],...Object.entries(WEATHER)]);
       weather.addEventListener('change',()=>updateFilter('weather',weather.value));
@@ -412,6 +449,124 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
     if (!count) parent.append(el('p','No required items outstanding.'));
   }
 
+  function heading(name,subtext){
+    const head=el('header',null,'hq2-project-hero');
+    head.append(el('h1',name));
+    if(subtext)head.append(el('p',subtext));
+    return head;
+  }
+  function link(label,href,cls='hq2-project-back'){
+    const a=el('a',label,cls);a.href=href;return a;
+  }
+  function stat(parent,c,stats){
+    const metric=c.metric,p=stats;
+    if(c.kind==='library'){parent.append(el('p','Links, notes, images & files','hq2-card-caption'));return;}
+    if(metric==='ring'){
+      const ring=el('div',null,'hq2-project-ring');ring.style.setProperty('--progress',(p.percent||0)+'%');
+      ring.append(el('span',p.percent===null?'—':p.percent+'%'));
+      ring.setAttribute('role','img');ring.setAttribute('aria-label',p.percent===null?'No required items':p.percent+' percent complete');
+      parent.append(ring,el('p',p.total?p.completed+' of '+p.total+' complete':'Not started','hq2-card-caption'));
+    }else if(metric==='bars'){
+      parent.append(el('strong',p.percent===null?'—':p.percent+'%','hq2-card-number'));
+      const meter=el('progress');meter.max=100;meter.value=p.percent||0;meter.setAttribute('aria-label','Completion');
+      parent.append(meter,el('p',p.total?p.completed+' of '+p.total+' complete':'Not started','hq2-card-caption'));
+    }else if(metric==='cost'){
+      parent.append(el('strong',gbp(p.estimated),'hq2-card-number'),el('p',p.planned+' remaining · '+p.unpriced+' unpriced','hq2-card-caption'));
+      if(p.next)parent.append(el('p','♡ '+p.next,'hq2-card-next'));
+    }else if(metric==='next'){
+      parent.append(el('p',p.next?'♡ '+p.next:p.total&&p.outstanding===0?'All complete':'Nothing planned yet','hq2-card-next'),el('p',p.outstanding+' outstanding','hq2-card-caption'));
+    }else{
+      parent.append(el('strong',String(p.count),'hq2-card-number'),el('p',c.kind==='notes'?'Saved notes':p.outstanding+' outstanding','hq2-card-caption'));
+    }
+  }
+  function editLayout(){
+    if(layoutError)return;
+    edit('Customise dashboard',form=>{
+      let draft=structuredClone(cards());
+      const list=el('div',null,'hq2-card-edit-list');
+      const help=el('p','Change the title, linked area and statistic, or move cards into your preferred order. Removing a card never deletes its records.','editor-hint');
+      form.append(help,list);
+      const collect=()=>{
+        draft=[...list.querySelectorAll('fieldset')].map((row,i)=>{
+          const c=draft[i],get=name=>row.querySelector('[name="'+name+'"]').value;
+          const kind=get('kind'),metric=get('metric');
+          return {...c,title:get('title'),kind,metric,phase:scope!=='all'||['library','outstanding'].includes(kind)?'':get('area')};
+        });
+      };
+      const draw=()=>{
+        list.replaceChildren();
+        draft.forEach((c,i)=>{
+          const row=el('fieldset',null,'hq2-card-edit');row.append(el('legend','Card '+(i+1)));
+          field(row,'title','Card title',c.title).maxLength=70;
+          const kinds=DASHBOARD_KINDS.filter(([k])=>scope==='all'||k!=='library');
+          const kind=field(row,'kind','Linked page',c.kind,'select',kinds);
+          const options=[['','All areas'],...data.phases.filter(p=>!p.archived).map(p=>[p.id,p.name])];
+          if(c.phase&&!options.some(([v])=>v===c.phase)) options.push([c.phase,c.phase.startsWith('name:')?c.phase.slice(5)+' (set up on first use)':'Previous area']);
+          const area=field(row,'area','Project area',c.phase,'select',options);
+          const metric=field(row,'metric','Statistic',c.metric,'select',METRICS);
+          function sync(){
+            area.parentElement.hidden=scope!=='all'||['library','outstanding'].includes(kind.value);
+            for(const option of metric.options)option.disabled=(option.value==='cost'&&kind.value!=='shopping')||(kind.value==='library'&&option.value!=='count');
+            if(metric.selectedOptions[0]?.disabled)metric.value=kind.value==='library'?'count':'ring';
+          }
+          kind.addEventListener('change',sync);sync();
+          const controls=el('div',null,'workspace-actions');
+          for(const [delta,label] of [[-1,'Move up'],[1,'Move down']]){
+            const move=button(label,()=>{collect();[draft[i],draft[i+delta]]=[draft[i+delta],draft[i]];draw();});
+            move.disabled=i+delta<0||i+delta>=draft.length;move.setAttribute('aria-label',label+' '+c.title);controls.append(move);
+          }
+          controls.append(button('Remove card',()=>{collect();draft.splice(i,1);draw();}));row.append(controls);list.append(row);
+        });
+      };
+      const more=button('+ Add card',()=>{collect();if(draft.length>=20)return;draft.push({id:newMoneyId(),title:'New card',kind:'tasks',metric:'ring',phase:''});draw();});
+      const reset=button('Restore default layout',()=>{draft=defaultCards(project,scope);draw();});
+      form.append(more,reset);draw();
+      return ()=>{collect();return cleanDashboardCards(draft,scope);};
+    },(p,value)=>dashboardRepository.save(p,scope,value));
+  }
+  function createArea(name){
+    const id=newMoneyId();
+    return async p=>repository.phase(p,{id},'name',name);
+  }
+  function areaMissing(parent,phase,name){
+    if(phase?.archived){
+      parent.append(el('p','This area is archived. Restore it to continue.'));
+      action(parent,'Restore area',p=>repository.phase(p,phase,'archive',false));return;
+    }
+    if(!name){parent.append(el('p','This area is no longer available. Return to your dashboard to choose another area.'));return;}
+    parent.append(el('p','No records yet.'));
+    action(parent,'Set up '+name,createArea(name));
+  }
+  function renderDashboard(rows,archivedPhases){
+    const isScoped=scope!=='all',phase=scopePhase(data,scope);
+    const back=link('All projects','#projects');host.append(back);
+    const all=cardStats(data,scope,{kind:'tasks',phase:''});
+    host.append(heading(title(),all.total?all.completed+' of '+all.total+' tasks complete':'Not started'));
+    if(isScoped&&(!phase||phase.archived)){
+      const panel=el('section',null,'workspace-panel');areaMissing(panel,phase,scope==='command'?'Command station':'');host.append(panel);return;
+    }
+    const tools=el('div',null,'hq2-dashboard-tools');
+    const customise=button('Customise cards',editLayout);
+    customise.disabled=!!layoutError;tools.append(customise);
+    if(!isScoped)tools.append(button('+ Add area',()=>phaseEditor()));
+    host.append(tools);
+    if(layoutError)host.append(el('p',layoutError,'editor-hint'));
+    if(data.archived)host.append(el('p','Archived project','editor-hint'));
+    const grid=el('nav',null,'hq2-project-grid');grid.setAttribute('aria-label','Project dashboard cards');
+    for(const c of cards()){
+      const a=link('',c.kind==='library'?libraryRoute(project):cardHref(c.id),'hq2-project-card');
+      a.append(el('h2',c.title));stat(a,c,cardStats(data,scope,c));grid.append(a);
+    }
+    host.append(grid);
+    const secondary=el('div',null,'workspace-actions');
+    secondary.append(link('What’s outstanding?',cardHref('system-outstanding')));
+    if(isScoped)secondary.append(link('All home projects',projectDashboardRoute(project)));
+    else{
+      if(openLegacy)secondary.append(button('Previous project details',openLegacy));
+      action(secondary,data.archived?'Restore project':'Archive project',p=>repository.archive(p,!data.archived),onArchive);
+    }
+    host.append(secondary);
+  }
   function render() {
     for (const detail of host.querySelectorAll('details[data-workspace-phase]')) {
       if (detail.open) expanded.add(detail.dataset.workspacePhase);
@@ -431,8 +586,19 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
     const rows=workspaceRows(data);
     const archivedPhases=new Set(data.phases.filter(phase=>phase.archived).map(phase=>phase.id));
     const currentRows=kind=>rows[kind].filter(row=>!archivedPhases.has(row.phase_id));
-    overall.hidden=false;
+    overall.hidden=!!dashboardRepository;
     overall.replaceChildren();
+    if(dashboardRepository){
+      if(!cardId){renderDashboard(rows,archivedPhases);return;}
+      host.append(link('Back to '+title(),dashboardHref()),heading(title()+' / '+(activeCard?.title||'Card')));
+      if(!activeCard){host.append(el('p','This card is no longer on your dashboard.'));return;}
+      if(activeCard.kind==='library'){host.append(link('Open source library',libraryRoute(project)));return;}
+      const missing=(scope!=='all'||activeCard.phase)&&(!scopedPhase||scopedPhase.archived);
+      if(missing){
+        const panel=el('section',null,'workspace-panel');
+        areaMissing(panel,scopedPhase,scope==='command'?'Command station':activeCard.phase?.startsWith('name:')?activeCard.phase.slice(5):'');host.append(panel);return;
+      }
+    }else{
     progress(overall,currentRows('tasks'),'Overall task progress');
     const navigation=el('nav',null,'workspace-tabs');
     navigation.setAttribute('aria-label','Project tabs');
@@ -455,17 +621,17 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
     if (openLegacy) tools.append(button('Existing task details',openLegacy));
     host.append(tools);
     if (data.archived) host.append(el('p','Archived project','editor-hint'));
-
+    }
     const panel=el('section',null,'workspace-panel');
     host.append(panel);
     if (tab==='outstanding') {
       panel.append(el('h2','What’s outstanding?'));
-      outstanding(panel,rows,archivedPhases);
+      outstanding(panel,scopedPhase?Object.fromEntries(Object.entries(rows).map(([k,r])=>[k,r.filter(x=>x.phase_id===scopedPhase.id)])):rows,archivedPhases);
       return;
     }
     const top=el('div',null,'workspace-heading');
     top.append(el('h2',tabs.get(tab)),button('+ Add '+KIND_NAMES[tab],()=>recordEditor(tab,null,filters.phase==='none'?'':filters.phase),'primary'));
-    if (tab==='tasks') top.append(button('+ Add phase',()=>phaseEditor()));
+    if (tab==='tasks'&&!scopedPhase) top.append(button('+ Add phase',()=>phaseEditor()));
     panel.append(top);
     filtersView(panel,tab);
     if (tab==='shopping') {
@@ -474,7 +640,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
       panel.append(el('p',remaining.planned+' outstanding · '+gbp(remaining.estimated)+' priced estimate · '+remaining.unpriced+' unpriced'));
     }
     const matched=filterWorkspaceRows(rows[tab],tab,{...filters,archivedPhases});
-    const shown = data.phases.filter(phase=>phase.archived===(filters.status==='archived') && (!filters.phase || filters.phase===phase.id));
+    const shown = data.phases.filter(phase=>Boolean(phase.archived)===(filters.status==='archived') && (!filters.phase || filters.phase===phase.id));
     if ((!filters.phase || filters.phase==='none') && filters.status!=='archived') shown.push({id:null,name:'No phase'});
     for (const phase of shown) {
       const phaseRows=matched.filter(row=>row.phase_id===phase.id);
@@ -486,7 +652,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
       const summary=el('summary',phase.name);
       progress(summary,rows[tab].filter(row=>row.phase_id===phase.id),phase.name+' '+tabs.get(tab)+' progress');
       detail.append(summary);
-      if (tab==='tasks' && phase.id) {
+      if (tab==='tasks' && phase.id&&!scopedPhase) {
         const buttons=el('div',null,'workspace-actions');
         phaseActions(buttons,phase,data.phases.indexOf(phase));
         detail.append(buttons);
@@ -499,14 +665,16 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
       panel.append(detail);
     }
     if (!shown.length) panel.append(el('p','No phases match this view.'));
+    if(dashboardRepository&&target)focusItem();
   }
 
   return {
-    open(next) {
-      if (project!==next) {
+    open(next,nextScope='all',nextCard='') {
+      const changedScope=scope!==nextScope,changedCard=cardId!==nextCard;
+      if (project!==next||changedScope) {
         epoch++;
         modal?.close();
-        project=next;
+        project=next;scope=nextScope;cardId=nextCard;layout=null;layoutError='';activeCard=null;scopedPhase=null;
         data=null;
         overall.hidden=true;
         onAvailable(false);
@@ -517,10 +685,15 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,onSav
         filters=initialFilters();
         expanded.clear();
         host.replaceChildren();
+      } else if(changedCard&&dashboardRepository){
+        cardId=nextCard;modal?.close();configureRoute();render();
+        window.scrollTo(0,0);
+        host.querySelector('h1')?.setAttribute('tabindex','-1');
+        host.querySelector('h1')?.focus({preventScroll:true});
       }
       void load();
     },
     refresh:load,
-    close() { epoch++; project=''; data=null; loading=false; busy=false; modal?.close(); host.replaceChildren(); overall.hidden=true; onAvailable(false); }
+    close() { epoch++; project=''; scope='all';cardId='';layout=null;activeCard=null;scopedPhase=null;pendingFocus=null;data=null; loading=false; busy=false; modal?.close(); host.replaceChildren(); overall.hidden=true; onAvailable(false); }
   };
 }

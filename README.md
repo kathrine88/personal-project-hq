@@ -160,3 +160,9 @@ tests and dismiss-to-advance repeats are preserved.
 ## HQ 2.0 — Phase 1
 See [Roadmap, planner changes, additive migration and release checklist](docs/HQ2_PHASE_1.md).
 No project, finance or planner records are reset in this phase.
+
+### HQ 2.0 · Project dashboards
+
+See [HQ2 Phase 2](docs/HQ2_PHASE_2.md) for configurable dashboard cards,
+independent project pages, the owner-scoped layout migration and release checks.
+Previous project data and all planner entries remain intact.

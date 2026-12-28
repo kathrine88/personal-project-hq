@@ -5,7 +5,8 @@ import {weekTasks} from './recurrence.js';
 import {ukCalendarDate,dateKey} from './dates.js';
 import {currentRoadmapWeek} from './roadmap-week.js';
 import {createProjectRepository} from './project-repository.js';
-import {progress, ordered, projectRoute} from './project-core.js';
+import {progress, ordered, projectRoute, projectDashboardRoute} from './project-core.js';
+import {cardStats,scopePhase,scopedRows} from './project-dashboard-core.js';
 import {debtTotals,savingsBalances} from './finance-core.js';
 const client=createClient('https://rilqlmsojlplbaoxkztc.supabase.co','sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627');
 const $=id=>document.getElementById(id);
@@ -38,7 +39,7 @@ function reset(){
  for(const [id,x] of Object.entries(initialMessages))text(id,x);
  for(const id of ['planner-ring','garden-ring','command-ring'])ring(id,null,'Progress');
  for(const id of ['finance-summary','garden-summary','command-summary','health-summary','health-trend'])$(id).replaceChildren(node('p','Not loaded','metric-caption'));
- $('command-card').href='./index.html#project/Home%20Projects';
+ $('command-card').href='./index.html'+projectDashboardRoute('Home Projects','command');
 }
 async function planner(token){
  const [tasks,extras]=await Promise.all([createTaskRepository(client).list(),createRoutineRepository(client).list()]);
@@ -87,7 +88,23 @@ async function finances(token){
    }
  }else host.append(node('p','Savings unavailable','metric-caption'));
 }
+async function projectWorkspace(project) {
+ const {data,error}=await client.rpc('hq_project_workspace',{p_project:project});
+ if(error||!data||!['phases','tasks','shopping','records'].every(k=>Array.isArray(data[k])))return null;
+ return data;
+}
 async function garden(token){
+ const ws=await projectWorkspace('Garden').catch(()=>null);
+ if(ws){
+   if(!current(token))return;
+   const p=cardStats(ws,'all',{kind:'tasks',phase:''}),host=$('garden-summary');host.replaceChildren();
+   ring('garden-ring',p.percent,'Garden completion');text('garden-label',p.total?p.completed+' of '+p.total+' complete':'Not started');
+   const phases=ws.phases.filter(x=>!x.archived).map(x=>({phase:x,stats:cardStats(ws,'all',{kind:'tasks',phase:x.id})})).filter(x=>x.stats.total);
+   const selected=phases.filter(x=>/shed|patio|pond/i.test(x.phase.name));
+   for(const {phase,stats} of (selected.length?selected:phases).slice(0,3))bar(host,phase.name,stats.percent+'%',stats.percent);
+   if(!phases.length)host.append(node('p','No area milestones yet','metric-caption'));
+   return;
+ }
  const data=await createProjectRepository(client).load('Garden');
  if(!current(token))return;
  const visibleSections=data.sections.filter(s=>!s.archived),ids=new Set(visibleSections.map(s=>s.id)),p=progress(data.milestones.filter(m=>ids.has(m.section_id))),host=$('garden-summary');host.replaceChildren();
@@ -100,11 +117,22 @@ async function garden(token){
  if(!list.length)host.append(node('p','No milestones yet','metric-caption'));
 }
 async function command(token){
+ const ws=await projectWorkspace('Home Projects').catch(()=>null);
+ if(ws){
+   if(!current(token))return;
+   const s=scopePhase(ws,'command'),host=$('command-summary');host.replaceChildren();
+   if(!s||s.archived){ring('command-ring',null,'Command station progress');text('command-label',s?'Archived':'Not set up yet');heart(host,s?'Restore command station':'Set up command station');return;}
+   const c={kind:'tasks',phase:''},p=cardStats(ws,'command',c),tasks=scopedRows(ws,'command',c);
+   ring('command-ring',p.percent,'Command station completion');text('command-label',p.total?p.completed+' of '+p.total+' complete':'Not started');
+   for(const t of tasks.filter(x=>!x.completed&&!x.optional&&!['deferred','cancelled'].includes(x.status)).slice(0,3))heart(host,t.title);
+   if(!tasks.some(x=>!x.completed&&!x.optional&&!['deferred','cancelled'].includes(x.status)))host.append(node('p',p.total?'All tasks complete':'No tasks yet','metric-caption'));
+   return;
+ }
  const data=await createProjectRepository(client).load('Home Projects');
  if(!current(token))return;
  const s=data.sections.find(x=>!x.archived&&/command\s*(?:station|centre|center)/i.test(x.name)),host=$('command-summary');host.replaceChildren();
- if(!s){ring('command-ring',null,'Command station progress');text('command-label','Not set up yet');heart(host,'Open Home Projects');return;}
- $('command-card').href='./index.html'+projectRoute('Home Projects',s.id);
+ if(!s){ring('command-ring',null,'Command station progress');text('command-label','Not set up yet');heart(host,'Set up command station');return;}
+ $('command-card').href='./index.html'+projectDashboardRoute('Home Projects','command');
  const tasks=ordered(data.milestones.filter(m=>m.section_id===s.id)),p=progress(tasks);
  ring('command-ring',p.total?p.percent:null,'Command station completion');text('command-label',p.label);
  for(const t of tasks.filter(m=>!m.completed).slice(0,3))heart(host,t.name);
