@@ -11,6 +11,7 @@ const table={
   {id:3,project:'Other',task:'Finished task',scheduled_date:date,completed:true}
  ],
  hq_planner_details:[{item_key:'task:1',start_time:'08:30:00',end_time:'09:15:00',duration_minutes:45,colour:'auto',category:''},{item_key:'task:2',start_time:'16:00:00',colour:'auto',category:''}],
+ hq2_health_daily:[{day:date,source:'oura_manual',readiness_score:81,sleep_minutes:420}],
  hq_weight_logs:[{id:1,logged_on:'2026-12-10',pounds:155},{id:2,logged_on:date,pounds:156}],
  hq_wellbeing_goals:[{id:1,title:'More time for myself',milestones:[{text:'First check-in',done:true},{text:'Book appointment',done:false}]}],
  hq_debt_accounts:[{id:'d1',name:'Overdraft',opening_pence:100000},{id:'d2',name:'Credit card',opening_pence:100000}],
@@ -67,7 +68,7 @@ const clientModule=`export function createClient(){
    try{return r.fulfill({contentType,body:fs.readFileSync(file)});}catch{return r.abort();}
  });
  await page.goto('http://project.test/master-roadmap.html');
- await page.waitForFunction(()=>document.querySelector('#planner-ring span').textContent==='33%'&&document.querySelector('#command-ring span').textContent==='50%'&&document.querySelector('#health-trend svg')&&document.querySelector('#finance-summary').textContent.includes('25%'));
+ await page.waitForFunction(()=>document.querySelector('#planner-ring span').textContent==='33%'&&document.querySelector('#command-ring span').textContent==='50%'&&document.querySelector('#health-trend').textContent.includes('81 / 100')&&document.querySelector('#finance-summary').textContent.includes('25%'));
  assert.equal(writes,0);assert.equal(await page.locator('.roadmap-card').count(),6);await page.waitForFunction(()=>{const i=document.querySelector('.roadmap-photo img');return i?.complete&&i.naturalWidth>0});
  assert.equal(await page.locator('#garden-ring span').textContent(),'50%');
  assert.match(await page.locator('#command-summary').textContent(),/Buy materials/);
@@ -112,7 +113,7 @@ const clientModule=`export function createClient(){
  await page.waitForFunction(()=>document.querySelector('#planner-ring span')?.textContent==='50%');
  await page.evaluate(()=>localStorage.setItem('mockSigned','no'));await page.reload();
  await page.waitForFunction(()=>document.querySelector('#roadmap-status').textContent.includes('Sign in'));
- assert.equal(await page.locator('#planner-ring span').textContent(),'—');assert.equal(await page.locator('#health-trend svg').count(),0);
+ assert.equal(await page.locator('#planner-ring span').textContent(),'—');assert.ok(!(await page.locator('#health-trend').textContent()).includes('81 / 100'));
  assert.deepEqual(errors,[]);
  console.log('PASS HQ 2.0: real six-card data paths (mock records), routing, mobile widths, inline events, optional time/duration, colour tags, event add/edit, account persistence and private signed-out state.');
  }finally{await browser.close();}

@@ -172,3 +172,10 @@ Previous project data and all planner entries remain intact.
 See [HQ2 Phase 3](docs/HQ2_PHASE_3.md). New manual balance tracker for debt
 freedom, separate project/savings/house funds, and personal planning lists.
 Prior financial records are retained separately.
+
+### HQ 2.0 · Health & wellbeing
+
+See [HQ2 Phase 4](docs/HQ2_PHASE_4.md) for the private health dashboard,
+manual ring readings, persistent lab results and self-care log. Existing
+planner check-ins, goals and health history remain intact. Oura's automatic
+connection is not configured; it requires a separately reviewed OAuth setup.

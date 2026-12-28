@@ -10,6 +10,8 @@ import {cardStats,scopePhase,scopedRows} from './project-dashboard-core.js';
 import {createFinance2Repository} from './finance2-repository.js';
 import {accountSummary,DEBTS} from './finance2-core.js';
 import {gbp} from './money-core.js';
+import {createHealth2Repository} from './health2-repository.js';
+import {recentRange,within,newest,sleepText,average} from './health2-core.js';
 const client=createClient('https://rilqlmsojlplbaoxkztc.supabase.co','sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627');
 const $=id=>document.getElementById(id);
 const node=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
@@ -51,25 +53,20 @@ async function planner(token){
  text('planner-next','♡ '+w.label);
 }
 async function health(token){
- const [weights,goals]=await Promise.allSettled([list('hq_weight_logs','id,logged_on,pounds'),list('hq_wellbeing_goals','id,title,milestones,target_date')]);
+ const {from,to}=recentRange();
+ const [daily,checkins,goals]=await Promise.allSettled([createHealth2Repository(client).daily(),client.auth.getUser().then(async({data,error})=>{if(error||!data?.user)throw Error('Sign in');const result=await client.from('hq_wellbeing_checkins').select('checkin_date,mood,energy,sleep_minutes').eq('user_id',data.user.id).gte('checkin_date',from).lte('checkin_date',to);if(result.error)throw result.error;return result.data||[];}),list('hq_wellbeing_goals','id,title,milestones,target_date')]);
  if(!current(token))return;
  const trend=$('health-trend'),detail=$('health-summary');trend.replaceChildren();detail.replaceChildren();
- if(weights.status==='fulfilled'){
-   const values=weights.value.filter(r=>r.pounds!=null&&Number.isFinite(Number(r.pounds))).sort((a,b)=>a.logged_on.localeCompare(b.logged_on)).slice(-20);
-   if(values.length>=2){
-     const ys=values.map(x=>Number(x.pounds)),lo=Math.min(...ys),hi=Math.max(...ys),span=hi-lo||1;
-     const p=ys.map((v,i)=>[4+i/(ys.length-1)*152,50-((v-lo)/span)*40]);
-     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 160 58');svg.setAttribute('role','img');svg.setAttribute('aria-label','Weight trend across '+values.length+' recorded measurements');
-     const line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',p.map(x=>x.join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#652F35');line.setAttribute('stroke-width','2');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);trend.append(svg,node('span','Weight trend · '+values.length+' logs','metric-caption'));
-   }else if(values.length===1){trend.append(node('span',Number(values[0].pounds).toLocaleString('en-GB')+' lb','metric-large'),node('span','Latest logged weight','metric-caption'));}
-   else trend.append(node('p','No weight measurements yet','metric-caption'));
- }else trend.append(node('p','Weight records unavailable','metric-caption'));
- if(goals.status==='fulfilled'){
-   const g=goals.value,active=g.find(x=>!x.milestones?.length||x.milestones.some(m=>!m.done));
-   heart(detail,active?.title||'No current milestone');
-   const done=g.flatMap(x=>Array.isArray(x.milestones)?x.milestones:[]).filter(x=>x.done);
-   if(done.length)heart(detail,done.at(-1).text||'Milestone achieved');
- }else heart(detail,'Milestones unavailable');
+ const rows=daily.status==='fulfilled'?within(daily.value,'day',{from,to}):[],r=newest(rows.filter(x=>x.readiness_score!=null),'day'),sl=newest(rows.filter(x=>x.sleep_minutes!=null),'day');
+ const c=checkins.status==='fulfilled'?within(checkins.value,'checkin_date',{from,to}):[],m=average(c,'mood'),sleep=average(c,'sleep_minutes');
+ const fmt=d=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'Europe/London'}).format(new Date(d+'T12:00:00Z'));
+ if(r){trend.append(node('span',r.readiness_score+' / 100','metric-large'),node('span','Readiness · '+fmt(r.day),'metric-caption'));if(sl)heart(detail,'Sleep: '+sleepText(sl.sleep_minutes)+' · '+fmt(sl.day));}
+ else if(sl)trend.append(node('span',sleepText(sl.sleep_minutes),'metric-large'),node('span','Sleep · '+fmt(sl.day),'metric-caption'));
+ else if(sleep!==null)trend.append(node('span',sleepText(sleep),'metric-large'),node('span','Planner sleep average · 7 days','metric-caption'));
+ else trend.append(node('span','—','metric-large'),node('span',daily.status==='fulfilled'?'Sleep & recovery · no recent readings':'Ring readings not available yet','metric-caption'));
+ if(m!==null)heart(detail,'Mood: '+m.toFixed(1)+' / 5 · last 7 days');
+ if(goals.status==='fulfilled'){const active=goals.value.find(x=>!x.milestones?.length||x.milestones.some(m=>!m.done));heart(detail,active?.title||'Personal goals');}
+ else heart(detail,'Goals unavailable');
 }
 async function finances(token){
  const host=$('finance-summary');

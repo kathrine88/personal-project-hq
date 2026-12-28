@@ -746,7 +746,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
 }
 </style>  <link rel="stylesheet" href="./js/project-workspace.css?v=phase2">
 <link rel="stylesheet" href="./js/finance.css?v=phase3">
-<link rel="stylesheet" href="./js/hq2-theme.css?v=1"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"><link rel="stylesheet" href="./js/finance2.css?v=1"></head>
+<link rel="stylesheet" href="./js/hq2-theme.css?v=1"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"><link rel="stylesheet" href="./js/finance2.css?v=1"><link rel="stylesheet" href="./js/health2.css?v=1"></head>
 <body>
 <main>
   <header class="masthead">
@@ -852,6 +852,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     <section id="comingHistory" hidden><h2>Past events &amp; completed to-dos</h2><p class="editor-hint">Plans stay saved here. Uncheck a to-do to bring it back to Upcoming or Overdue.</p><div id="comingHistoryMonths"></div><p id="comingHistoryEmpty" class="editor-hint" hidden>No past events or completed dated to-dos yet.</p></section>
   </section>
   <section id="finance2View" aria-label="Finances" hidden></section>
+  <section id="health2View" aria-label="Health and wellbeing" hidden></section>
   <section id="moneyView" class="week-view" aria-labelledby="moneyHeading" hidden>
     <a class="hq2-project-back" href="#money">Back to finances</a><h1 id="moneyHeading" tabindex="-1">Previous financial records</h1><p class="editor-hint">Earlier financial records are separate from your new balance tracker. Project purchases are still shared.</p>
     <nav class="money-tabs" aria-label="Money Tracker"><a href="#money-archive" data-money-tab="dashboard">Previous dashboard</a><a href="#money-daily" data-money-tab="daily">Daily Money</a><a href="#money-purchases" data-money-tab="purchases">Purchase List</a></nav><section aria-label="Allocate money" style="background:#e8d8ca;border:1px solid #d7c2b1;border-radius:14px;padding:13px;margin:9px 0 13px;color:#584a41">
@@ -1010,6 +1011,9 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { createFinance2View } from "./js/finance2-view.js";
   import { createFinance2Repository } from "./js/finance2-repository.js";
   import { readFinanceRoute } from "./js/finance2-core.js";
+  import { readHealthRoute } from "./js/health2-core.js";
+  import { createHealth2Repository } from "./js/health2-repository.js";
+  import { createHealth2View } from "./js/health2-view.js";
   import { createMoneyView } from "./js/money-view.js?v=phase3";
   import { createMealRepository } from "./js/meal-repository.js?v=20261026-meals";
   import { createMealPlanner } from "./js/meal-planner.js?v=20261026-tableheader";
@@ -1278,6 +1282,9 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   const finance2=createFinance2View({root:$('finance2View'),repository:createFinance2Repository(supabase),isSignedIn:()=>signedIn,signIn});
   window.addEventListener('pageshow',()=>{if(readFinanceRoute(location.hash))void finance2.refresh();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&readFinanceRoute(location.hash))void finance2.refresh();});
+  const health2=createHealth2View({root:$("health2View"),repository:createHealth2Repository(supabase),wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn:()=>signedIn,signIn});
+  window.addEventListener('pageshow',()=>{if(readHealthRoute(location.hash))void health2.refresh();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&readHealthRoute(location.hash))void health2.refresh();});
   const moneyView = createMoneyView({root:$("moneyView"),editor:$("moneyEditor"),repository:moneyRepository,client:supabase,isSignedIn:() => signedIn,signIn});
   const projectView = createProjectView({root:$("projectView"), editor:$("projectEditor"), projects, repository:projectRepository, moneyRepository, archivePhase:(project,phase)=>workspaceRepository.phase(project,phase,'archive',true), isSignedIn:() => signedIn, signIn, getPlannerTasks:() => items, taskDetailsRepository:createTaskDetailRepository(supabase), reloadPlannerTasks:()=>loadTasks(), wellbeingRepository, weightRepository, workoutRepository, goalsRepository, openTasks:project => {
     selected = project; $("newProject").value = project; updateSelection(); renderTasks();
@@ -1328,15 +1335,16 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     } catch (error) { $("message").textContent = 'Error: ' + error.message; throw error; }
   }
   function showView(focus = false) {
-    const projectActive = readProjectRoute(location.hash), libraryActive = readLibraryRoute(location.hash);
+    const healthPage=readHealthRoute(location.hash);
+    const projectActive = healthPage?null:readProjectRoute(location.hash), libraryActive = readLibraryRoute(location.hash);
     const remindersActive=["#reminders","#reminders-history"].includes(location.hash);
     $("remindersView").hidden=!remindersActive;
     const comingActive=['#coming','#coming-history'].includes(location.hash);
     weekActive = location.hash === '#week';
     const financePage=readFinanceRoute(location.hash),oldMoneyActive=['#money-archive','#money-daily','#money-purchases'].includes(location.hash);
-    const routinesActive = location.hash === '#routines', mealsActive = location.hash === '#meals', moneyActive = !!financePage||oldMoneyActive, homeActive = !weekActive && !routinesActive && !mealsActive && !moneyActive && !projectActive && !libraryActive && !comingActive && !remindersActive;
+    const routinesActive = location.hash === '#routines', mealsActive = location.hash === '#meals', moneyActive = !!financePage||oldMoneyActive, homeActive = !weekActive && !routinesActive && !mealsActive && !moneyActive && !projectActive && !libraryActive && !comingActive && !remindersActive && !healthPage;
     $("homeView").hidden = !homeActive;
-    if (homeActive && signedIn) void refreshArchivedProjects(); $("weekView").hidden = !weekActive; $("routinesView").hidden = !routinesActive; $("mealView").hidden = !mealsActive; $("moneyView").hidden = !oldMoneyActive; $("finance2View").hidden=!financePage;
+    if (homeActive && signedIn) void refreshArchivedProjects(); $("weekView").hidden = !weekActive; $("routinesView").hidden = !routinesActive; $("mealView").hidden = !mealsActive; $("moneyView").hidden = !oldMoneyActive; $("finance2View").hidden=!financePage; $("health2View").hidden=!healthPage;
     $("comingView").hidden = !comingActive;if(comingActive)comingView.open(location.hash);
     $("projectView").hidden = !projectActive; $("sourceView").hidden = !libraryActive;
     if (libraryActive) sourceView.open(libraryActive); else sourceView.close();
@@ -1347,16 +1355,17 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
       if (!projectActive.section && !projectActive.legacy && projectActive.project!=='Health & Fitness') workspace.open(projectActive.project,projectActive.scope||'all',projectActive.card||'');
       else workspace.close();
     } else {projectView.close();workspace.close();}
-    for (const [id, active] of [['homeLink', homeActive || !!projectActive || !!libraryActive], ['weekLink', weekActive || routinesActive || mealsActive], ['moneyLink', moneyActive], ['comingLink', comingActive], ['remindersLink', remindersActive]]) {
+    for (const [id, active] of [['homeLink', homeActive || !!projectActive || !!libraryActive || !!healthPage], ['weekLink', weekActive || routinesActive || mealsActive], ['moneyLink', moneyActive], ['comingLink', comingActive], ['remindersLink', remindersActive]]) {
       if (active) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
     }
     if (weekActive) planner.render();
     if (routinesActive) routinesView.render();
     if (mealsActive) mealPlanner.open(planner.getWeek());
     if(financePage) finance2.open(financePage);else finance2.close();
+    if(healthPage) health2.open(healthPage);else health2.close();
     if (oldMoneyActive) {moneyView.open(location.hash);if(signedIn)$("moneyReload").click();}
     if (remindersActive) remindersView.open(location.hash);
-    if (focus) { const target = (financePage && $('finance2View').querySelector('h1')) || (projectActive && $('projectView').classList.contains('workspace-hq2') && $('projectWorkspace').querySelector('h1')) || $(weekActive ? 'weekHeading' : routinesActive ? 'routinesHeading' : mealsActive ? 'mealHeading' : moneyActive ? 'moneyHeading' : projectActive ? 'projectHeading' : libraryActive ? 'sourceHeading' : comingActive ? 'comingHeading' : remindersActive ? 'remindersHeading' : 'pageTitle'); target.tabIndex = -1; target.focus(); }
+    if (focus) { const target = (healthPage && $('health2View').querySelector('h1')) || (financePage && $('finance2View').querySelector('h1')) || (projectActive && $('projectView').classList.contains('workspace-hq2') && $('projectWorkspace').querySelector('h1')) || $(weekActive ? 'weekHeading' : routinesActive ? 'routinesHeading' : mealsActive ? 'mealHeading' : moneyActive ? 'moneyHeading' : projectActive ? 'projectHeading' : libraryActive ? 'sourceHeading' : comingActive ? 'comingHeading' : remindersActive ? 'remindersHeading' : 'pageTitle'); target.tabIndex = -1; target.focus(); }
   }
   window.addEventListener('hashchange', () => showView(true));
   $("retryExtras").addEventListener('click', () => runOperation('Loading routines...', loadTasks));
@@ -1465,7 +1474,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
       document.querySelectorAll(".count").forEach(el => el.textContent = "");
       $("loginHint").textContent = "Sign in to open your projects and bring your plans to life.";
       extras = { routines:[], exceptions:[], positions:[] }; extrasReady = false;
-      remindersView.reset(); comingView.reset(); sourceView.reset(); projectView.reset(); workspace.close(); finance2.reset(); moneyView.reset(); mealPlanner.reset(); planner.reset(); routinesView.reset();
+      remindersView.reset(); comingView.reset(); sourceView.reset(); projectView.reset(); workspace.close(); finance2.reset(); health2.reset(); moneyView.reset(); mealPlanner.reset(); planner.reset(); routinesView.reset();
     }
     pushSettings.reset();
     if (value && $("pushSettings").open) void pushSettings.refresh();
@@ -1483,7 +1492,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     await runOperation("Signing in...", async () => {
       const { error } = await supabase.auth.signInWithPassword({ email:$("email").value, password:$("password").value });
       if (error) throw error;
-      $("password").value = ""; setSignedIn(true); await loadTasks(); $(weekActive ? "weekHeading" : location.hash === "#routines" ? "routinesHeading" : location.hash === "#meals" ? "mealHeading" : location.hash.startsWith("#money") ? "moneyHeading" : readProjectRoute(location.hash) ? "projectHeading" : readLibraryRoute(location.hash) ? "sourceHeading" : ["#coming","#coming-history"].includes(location.hash) ? "comingHeading" : "taskHeading").focus();
+      $("password").value = ""; setSignedIn(true); await loadTasks(); if(readHealthRoute(location.hash)){$('health2View').querySelector('h1')?.focus();return;} $(weekActive ? "weekHeading" : location.hash === "#routines" ? "routinesHeading" : location.hash === "#meals" ? "mealHeading" : location.hash.startsWith("#money") ? "moneyHeading" : readProjectRoute(location.hash) ? "projectHeading" : readLibraryRoute(location.hash) ? "sourceHeading" : ["#coming","#coming-history"].includes(location.hash) ? "comingHeading" : "taskHeading").focus();
     });
     button.disabled = false;
   });
