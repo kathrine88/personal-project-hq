@@ -156,3 +156,7 @@ an inactive Supabase Cron job only when its separate setup SQL is run manually.
 Automatic delivery stays off until you explicitly activate it. The app requires
 recent backend scheduler evidence before showing active status. Existing manual
 tests and dismiss-to-advance repeats are preserved.
+
+## HQ 2.0 — Phase 1
+See [Roadmap, planner changes, additive migration and release checklist](docs/HQ2_PHASE_1.md).
+No project, finance or planner records are reset in this phase.

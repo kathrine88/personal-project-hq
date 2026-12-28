@@ -1,0 +1,118 @@
+// All reads and writes in this test are intercepted; nothing accesses live user data.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),artifacts=process.env.TEST_ARTIFACTS||require('node:os').tmpdir();
+const owner='00000000-0000-4000-8000-000000000101',eventId='00000000-0000-4000-8000-000000000102',sectionId='00000000-0000-4000-8000-000000000103',commandId='00000000-0000-4000-8000-000000000104';
+const date='2026-12-28';
+const table={
+ test_tasks:[
+  {id:1,project:'Garden',task:'Design central island',scheduled_date:date,completed:false},
+  {id:2,project:'Health & Fitness',task:'Haircare routine',scheduled_date:date,completed:false},
+  {id:3,project:'Other',task:'Finished task',scheduled_date:date,completed:true}
+ ],
+ hq_planner_details:[{item_key:'task:1',start_time:'08:30:00',end_time:'09:15:00',duration_minutes:45,colour:'auto',category:''},{item_key:'task:2',start_time:'16:00:00',colour:'auto',category:''}],
+ hq_weight_logs:[{id:1,logged_on:'2026-12-10',pounds:155},{id:2,logged_on:date,pounds:156}],
+ hq_wellbeing_goals:[{id:1,title:'More time for myself',milestones:[{text:'First check-in',done:true},{text:'Book appointment',done:false}]}],
+ hq_debt_accounts:[{id:'d1',name:'Overdraft',opening_pence:100000},{id:'d2',name:'Credit card',opening_pence:100000}],
+ hq_debt_entries:[{id:1,account_id:'d1',kind:'payment',amount_pence:25000},{id:2,account_id:'d2',kind:'payment',amount_pence:50000}],
+ hq_savings_pots:[{id:'pot1',name:'Savings',target_pence:100000},{id:'pot2',name:'House',target_pence:1000000}],
+ hq_savings_entries:[{id:1,pot_id:'pot1',amount_pence:10000},{id:2,pot_id:'pot2',amount_pence:20000}],
+ hq_fitness_sessions:[],hq_fitness_planner_order:[]
+};
+const events=[{id:eventId,owner_id:owner,kind:'event',title:'Lunch appointment',start_date:date,end_date:null,start_time:'12:30:00',all_day:false,notes:'',version:1,repeat_rule:'never',reminder_schedule:'none'}];
+let next=4,writes=0;
+const clientModule=`export function createClient(){
+ const signed=()=>localStorage.getItem('mockSigned')!=='no';let callback;
+ const send=q=>fetch('/__fixture',{method:'POST',body:JSON.stringify(q)}).then(r=>r.json());
+ const user={id:'${owner}'};
+ return {auth:{getUser:async()=>({data:{user:signed()?user:null},error:null}),getSession:async()=>({data:{session:signed()?{user,access_token:'mock'}:null},error:null}),onAuthStateChange:fn=>{callback=fn;return {data:{subscription:{unsubscribe(){}}}}},signInWithPassword:async()=>{localStorage.setItem('mockSigned','yes');return {error:null}},signOut:async()=>{localStorage.setItem('mockSigned','no');callback?.('SIGNED_OUT');return {error:null}}},
+ rpc:(name,args)=>send({rpc:name,args}),from(table){
+ const q={table,filters:[],op:'list'};const api={select:()=>api,order:()=>api,range:(a,b)=>{q.range=[a,b];return api},limit:()=>api,eq:(k,v)=>{q.filters.push([k,v]);return api},gte:()=>api,lte:()=>api,in:()=>api,single:()=>{q.single=true;return api},maybeSingle:()=>{q.single=true;return api},insert:v=>{q.op='insert';q.values=v;return api},upsert:v=>{q.op='upsert';q.values=v;return api},update:v=>{q.op='update';q.values=v;return api},delete:()=>{q.op='delete';return api},then:(ok,bad)=>send(q).then(ok,bad)};return api;
+ }} }`;
+(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'Europe/London'}),errors=[];
+ page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message)});
+ await page.clock.install({time:new Date(date+'T07:00:00Z')});
+ await page.route('**/*',r=>{
+   const u=new URL(r.request().url());
+   if(u.hostname==='esm.sh')return r.fulfill({contentType:'application/javascript',body:clientModule});
+   if(u.hostname!=='project.test')return r.abort();
+   const reply=(data,error=null)=>r.fulfill({json:{data,error}});
+   if(u.pathname==='/__fixture'){
+     const q=JSON.parse(r.request().postData());
+     if(q.rpc){
+       if(q.rpc==='hq_coming_snapshot')return reply(events);
+       if(q.rpc==='hq_coming_change'){
+          const {p_id,p_values}=q.args,row={id:p_id,owner_id:owner,version:1,...p_values};events.push(row);writes++;return reply({entry_id:p_id,entry:row});
+       }
+       if(q.rpc==='hq_project_snapshot'){
+          const project=q.args.p_project,id=project==='Garden'?sectionId:commandId,name=project==='Garden'?'Pond':'Command station';
+          return reply({revision:'fixture',sections:[{id,project,name,position:0}],milestones:[{id:'a',project,section_id:id,name:'Measure area',completed:true,position:0},{id:'b',project,section_id:id,name:'Buy materials',completed:false,position:1}]});
+       }
+       return reply([]);
+     }
+     const rows=table[q.table]||[],matches=row=>q.filters.every(([k,v])=>row[k]===v||(!Object.hasOwn(row,k)&&['owner_id','user_id'].includes(k)));
+     if(q.op==='list'){const result=rows.filter(matches).slice(...(q.range?[q.range[0],q.range[1]+1]:[0]));return reply(q.single?result[0]||null:result);}
+     if(q.op==='update'&&q.table==='test_tasks'){const row=rows.find(matches);Object.assign(row,q.values);writes++;return reply(row);}
+     if(q.op==='insert'&&q.table==='test_tasks'){const row={id:next++,completed:false,...q.values};table.test_tasks.push(row);writes++;return reply(row);}
+     if(q.op==='upsert'&&q.table==='hq_planner_details'){const i=rows.findIndex(x=>x.item_key===q.values.item_key);if(i<0)rows.push(q.values);else rows[i]=q.values;writes++;return reply(q.values);}
+     if(q.op==='upsert'&&q.table==='hq_fitness_planner_order'){const i=rows.findIndex(x=>x.day===q.values.day);if(i<0)rows.push(q.values);else rows[i]=q.values;writes++;return reply(q.values);}
+     return reply([]);
+   }
+   const file=path.join(root,u.pathname==='/'?'/index.html':u.pathname);
+   const contentType={'.js':'application/javascript','.html':'text/html','.json':'application/json','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.webmanifest':'application/manifest+json','.svg':'image/svg+xml'}[path.extname(file)];
+   try{return r.fulfill({contentType,body:fs.readFileSync(file)});}catch{return r.abort();}
+ });
+ await page.goto('http://project.test/master-roadmap.html');
+ await page.waitForFunction(()=>document.querySelector('#planner-ring span').textContent==='33%'&&document.querySelector('#command-ring span').textContent==='50%'&&document.querySelector('#health-trend svg')&&document.querySelector('#finance-summary').textContent.includes('25%'));
+ assert.equal(writes,0);assert.equal(await page.locator('.roadmap-card').count(),6);assert.equal(await page.locator('.roadmap-photo img').evaluate(i=>i.complete&&i.naturalWidth>0),true);
+ assert.equal(await page.locator('#garden-ring span').textContent(),'50%');
+ assert.match(await page.locator('#command-summary').textContent(),/Buy materials/);
+ assert.equal(await page.locator('.roadmap-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(artifacts,'hq2-roadmap.png'),fullPage:true});
+ await page.locator('.planner-card').click();
+ const day=page.locator('[data-date="'+date+'"]'),tasks=day.locator('.day-tasks > .week-task');
+ await page.waitForFunction(()=>document.querySelector('[data-item-key="task:1"] .planner-time')&&document.querySelector('.week-event-row'));
+ assert.equal(await day.locator('.week-event-row input[type=checkbox]').count(),0);
+ assert.equal(await day.locator('[data-item-key="task:1"]').getAttribute('data-planner-colour'),'sage');
+ assert.equal(await day.locator('[data-item-key="task:2"]').getAttribute('data-planner-colour'),'beige');
+ await page.locator('#plannerOrder').selectOption('time');
+ assert.deepEqual((await tasks.evaluateAll(els=>els.filter(e=>!e.classList.contains('done')).map(e=>e.dataset.itemKey))),['task:1','event:'+eventId+':'+date,'task:2']);
+ await page.screenshot({path:path.join(artifacts,'hq2-planner.png'),fullPage:true});
+ // New task: schedule directly from the task form.
+ await day.locator('.day-add').click();const editor=page.locator('#taskEditor');
+ await editor.locator('[name=task]').fill('Check savings online');
+ await editor.locator('#plannerDetailFields summary').click();
+ await editor.locator('[name=start_time]').fill('13:30');await editor.locator('[name=end_time]').fill('13:45');
+ await editor.locator('[name=colour]').selectOption('gold');await editor.locator('[name=category]').fill('Finances');
+ await editor.locator('[type=submit]').click();await page.waitForFunction(()=>!document.querySelector('#taskEditor').open);
+ assert.equal(table.test_tasks.filter(t=>t.task==='Check savings online').length,1);
+ const created=table.test_tasks.find(t=>t.task==='Check savings online');
+ assert.equal(table.hq_planner_details.find(x=>x.item_key==='task:'+created.id).start_time,'13:30');
+ assert.equal(await day.locator('[data-item-key="task:'+created.id+'"]').getAttribute('data-planner-colour'),'gold');
+ // Same-list event creation and editable planning details; original calendar entry remains unchanged.
+ await day.getByRole('button',{name:/Add event for/}).click();const coming=page.locator('#comingEditor');
+ assert.equal(await coming.locator('[name=start_date]').inputValue(),date);await coming.locator('[name=title]').fill('Afternoon appointment');await coming.locator('[name=all_day]').uncheck();await coming.locator('[name=start_time]').fill('15:00');
+ await coming.locator('[type=submit]').click();await page.waitForFunction(()=>!document.querySelector('#comingEditor').open);
+ assert.equal(events.filter(e=>e.title==='Afternoon appointment').length,1);
+ await day.getByRole('button',{name:'Plan details for Lunch appointment',exact:true}).click();const details=page.locator('.hq2-detail-dialog');
+ await details.locator('[name=start_time]').fill('12:30');await details.locator('[name=end_time]').fill('13:15');await details.locator('[name=colour]').selectOption('terracotta');
+ await details.getByRole('button',{name:'Save details'}).click();await page.waitForFunction(()=>!document.querySelector('.hq2-detail-dialog'));
+ assert.equal(events.find(e=>e.id===eventId).start_time,'12:30:00');
+ assert.equal(await day.locator('[data-item-key="event:'+eventId+':'+date+'"]').getAttribute('data-planner-colour'),'terracotta');
+ await page.reload();await page.waitForFunction(()=>document.querySelector('[data-item-key="task:4"] .planner-time')?.textContent.includes('13:30'));
+ assert.equal(await day.locator('[data-item-key="task:4"]').getAttribute('data-planner-colour'),'gold');
+ await day.getByRole('checkbox',{name:'Mark Design central island complete'}).check();
+ await page.waitForFunction(()=>document.querySelector('[data-item-key="task:1"]').classList.contains('done'));
+ await page.goto('http://project.test/master-roadmap.html');
+ await page.waitForFunction(()=>document.querySelector('#planner-ring span')?.textContent==='50%');
+ await page.evaluate(()=>localStorage.setItem('mockSigned','no'));await page.reload();
+ await page.waitForFunction(()=>document.querySelector('#roadmap-status').textContent.includes('Sign in'));
+ assert.equal(await page.locator('#planner-ring span').textContent(),'—');assert.equal(await page.locator('#health-trend svg').count(),0);
+ assert.deepEqual(errors,[]);
+ console.log('PASS HQ 2.0: real six-card data paths (mock records), routing, mobile widths, inline events, optional time/duration, colour tags, event add/edit, account persistence and private signed-out state.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

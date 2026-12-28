@@ -56,7 +56,7 @@ const path=require('node:path');
     const counts=async(done,label)=>page.waitForFunction(({done,label})=>
       document.querySelector('#weekDone').textContent===done && document.querySelector('#weekLabel').textContent===label,{done,label});
     const prev='30 Nov – 6 Dec 2026', now='7 Dec – 13 Dec 2026';
-    await page.goto('http://project.test/master-roadmap.html');
+    await page.goto('http://project.test/roadmap-archive.html');
     await counts('1 / 1',prev);
     await page.clock.fastForward(20000);
     await counts('1 / 2',now);

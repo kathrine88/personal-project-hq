@@ -1,10 +1,11 @@
+import { paintPlannerRow, makeDetailFields, timeLabel, timePart } from './planner-details.js?v=hq2';
 import { timing } from './coming-core.js?v=20261026-coming';
 import { taskKey } from './recurrence.js?v=20261026-datefix';
 import { attachTaskDrag } from './task-drag.js?v=20261029-name-drag';
 import { createMoveEditor } from './move-editor.js?v=phase1';
 import { addDays, calendarDate, ukCalendarDate, dateKey, monday, validDate } from './dates.js?v=uk-week';
 
-export function createWeeklyPlanner({ root, editor, projects, getTasks, isSignedIn, save, remove, complete, signIn, isReady = () => false, move = async () => {}, restore = async () => {}, getMeal = () => null, onWeekChange = () => {}, mealNotice = () => '', getEvents = () => [], editEvent = () => {}, getIdeas = () => [], scheduleIdea = () => {}, comingNotice = () => '', openPersonalTask = () => {}, taskMeta = () => null, setReminder = () => {}, wellbeingRepository = null, fitnessRepository = null }) {
+export function createWeeklyPlanner({ root, editor, projects, getTasks, isSignedIn, save, remove, complete, signIn, isReady = () => false, move = async () => {}, restore = async () => {}, getMeal = () => null, onWeekChange = () => {}, mealNotice = () => '', getEvents = () => [], editEvent = () => {}, addEvent = () => {}, getIdeas = () => [], scheduleIdea = () => {}, comingNotice = () => '', openPersonalTask = () => {}, taskMeta = () => null, setReminder = () => {}, wellbeingRepository = null, fitnessRepository = null, detailsRepository = null }) {
   const $ = selector => root.querySelector(selector);
   const form = editor.querySelector('form');
   const field = name => form.elements.namedItem(name);
@@ -13,6 +14,87 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
   const exploreParams=new URLSearchParams(location.search),exploreDate=exploreParams.get('plannerDate'),exploreTask=exploreParams.get('plannerTask');
   let exploreTaskShown = false;
   let start = exploreDate&&/^\d{4}-\d{2}-\d{2}$/.test(exploreDate)&&validDate(exploreDate)?monday(calendarDate(exploreDate)):monday(ukCalendarDate()), editingTask = null, returnFocus = null, submitting = false;
+  let planDetails={}, detailsLoaded=false, detailsLoading=false, detailsEpoch=0, detailsError='', detailFields=null, detailsWriteVersion=0;
+  let detailDialog=null, sorting='manual';
+  const orderControl=$('#plannerOrder');
+  try { sorting=localStorage.getItem('hq2-planner-order')==='time'?'time':'manual'; }catch {}
+  if(orderControl){orderControl.value=sorting;orderControl.addEventListener('change',()=>{sorting=orderControl.value;try{localStorage.setItem('hq2-planner-order',sorting);}catch{}render();});}
+  function useManualOrder(){sorting='manual';if(orderControl)orderControl.value=sorting;try{localStorage.setItem('hq2-planner-order','manual');}catch{}}
+  async function loadPlanDetails(force=false){
+    if(!detailsRepository||!isSignedIn()||detailsLoading||(!force&&detailsLoaded))return;
+    const token=detailsEpoch,writeVersion=detailsWriteVersion;detailsLoading=true;
+    try{
+      const data=await detailsRepository.list();
+      if(token!==detailsEpoch||!isSignedIn()||writeVersion!==detailsWriteVersion)return;
+      planDetails=Object.fromEntries(data.map(d=>[d.item_key,d]));detailsError='';
+    }catch{
+      if(token===detailsEpoch)detailsError='Time and custom colour tags are unavailable until the planner details migration is installed. Your existing plans still work.';
+    }finally{
+      if(token===detailsEpoch){detailsLoading=false;detailsLoaded=true;render();}
+    }
+  }
+  function canSaveDetails(){return !!detailsRepository&&detailsLoaded&&!detailsError&&isSignedIn();}
+  async function savePlanDetails(key,values){
+    if(!canSaveDetails())throw Error('Plan details are currently unavailable.');
+    const token=detailsEpoch;detailsWriteVersion++;const saved=await detailsRepository.save(key,values);
+    if(token!==detailsEpoch||!isSignedIn())throw Error('Your session changed. Sign in again.');
+    planDetails={...planDetails,[key]:saved};
+    render();
+  }
+  function addTiming(row,key,project,kind,fallback=''){
+    const detail=planDetails[key]||{};
+    paintPlannerRow(row,detail,project,kind);
+    const display=timeLabel(detail,fallback);
+    row.dataset.time=timePart(detail.start_time)||timePart(fallback);
+    if(display){const t=document.createElement('span');t.className='planner-time';t.textContent=display;row.prepend(t);}
+    if(detail.category)row.setAttribute('aria-description',detail.category+' · '+(display||'Anytime'));
+  }
+  function openPlanDetails(key,title,project,kind,fallback='',date=null){
+    if(!canSaveDetails())return;
+    if(detailDialog?.open)return;
+    const dialog=document.createElement('dialog');dialog.className='hq2-detail-dialog';dialog.setAttribute('aria-label','Plan details: '+title);
+    const form=document.createElement('form'),h=document.createElement('h2');h.textContent=title;
+    const fields=makeDetailFields(planDetails[key]||{},fallback);
+    const hint=document.createElement('p');hint.className='editor-hint';
+    hint.textContent=kind==='event'?'These details affect this planner date. Edit the event itself to change its calendar date or reminder time.':'Times and colour tags are optional. You can still move this item to another day.';
+    const error=document.createElement('p');error.className='editor-error';error.setAttribute('role','alert');
+    const actions=document.createElement('div');actions.className='dialog-buttons';
+    const submit=document.createElement('button');submit.type='submit';submit.className='primary';submit.textContent='Save details';
+    const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.onclick=()=>dialog.close();
+    actions.append(submit,cancel);form.append(h,hint,fields.root,error,actions);
+    if(kind==='event'&&date&&fitnessRepository){
+      const controls=document.createElement('div');controls.className='dialog-buttons';
+      for(const [direction,label] of [[-1,'Move earlier'],[1,'Move later']]){
+        const button=document.createElement('button');button.type='button';button.textContent=label;
+        button.addEventListener('click',async()=>{try{const keys=dayKeys(date),i=keys.indexOf(key),target=i+direction;if(i<0||target<0||target>=keys.length)return;[keys[i],keys[target]]=[keys[target],keys[i]];await saveMixedOrder(date,keys);dialog.close();}catch(e){error.textContent=e.message;}});
+        controls.append(button);
+      }
+      form.append(controls);
+    }
+    const focus=document.activeElement;let busy=false;
+    form.onsubmit=async event=>{event.preventDefault();if(busy)return;busy=true;submit.disabled=cancel.disabled=true;try{await savePlanDetails(key,fields.read());dialog.close();}catch(e){error.textContent=e.message||'Could not save details.';}finally{busy=false;submit.disabled=cancel.disabled=false;}};
+    dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+    dialog.addEventListener('close',()=>{dialog.remove();detailDialog=null;if(focus?.isConnected)focus.focus({preventScroll:true});},{once:true});
+    dialog.append(form);document.body.append(dialog);detailDialog=dialog;dialog.showModal();
+  }
+  function detailButton(row,key,title,project,kind,fallback='',date=null){
+    if(!canSaveDetails())return;
+    const button=document.createElement('button');button.type='button';button.className='planner-meta-button';button.textContent='Plan';button.setAttribute('aria-label','Plan details for '+title);
+    button.onclick=()=>openPlanDetails(key,title,project,kind,fallback,date);row.append(button);
+  }
+  const dayKeys=key=>Array.from(root.querySelector('.week-day[data-date="'+key+'"] .day-tasks')?.children||[]).map(el=>el.dataset.itemKey).filter(Boolean);
+  async function saveMixedOrder(date,keys){
+    if(!fitnessRepository)throw Error('Saved ordering unavailable.');
+    useManualOrder();await fitnessRepository.saveOrder(date,keys);fitnessOrders={...fitnessOrders,[date]:keys};render();
+  }
+  function openTaskFields(task){
+    const host=editor.querySelector('#plannerDetailFields');if(!host)return;
+    host.replaceChildren();host.hidden=!canSaveDetails();detailFields=null;
+    if(!canSaveDetails())return;
+    const schedule=document.createElement('details');schedule.open=!!(task&&planDetails[taskKey(task)]);
+    const summary=document.createElement('summary');summary.textContent='Time & colour (optional)';schedule.append(summary);
+    detailFields=makeDetailFields(task?planDetails[taskKey(task)]||{}:{});schedule.append(detailFields.root);host.append(schedule);
+  }
   const mover = createMoveEditor({ editor:document.getElementById('moveEditor'), getTasks, move });
   $('#includeSkipped').addEventListener('change', render);
   projects.forEach(project => field('project').add(new Option(project.name, project.value)));
@@ -21,6 +103,7 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
     if (!isSignedIn()) { signIn(); return; }
     if(task&&!task.routine_id&&task.project===null){openPersonalTask(task);return;}
     editingTask = task;
+    openTaskFields(task);
     editor.querySelector('[data-set-reminder]').checked=false;
     returnFocus = document.activeElement;
     editor.querySelector('h2').textContent = task ? 'Edit task' : 'A little plan';
@@ -61,7 +144,16 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
     if (!task) { field('task').setCustomValidity('Please enter a task.'); field('task').reportValidity(); return; }
     if (scheduled_date && !validDate(scheduled_date)) return;
     const values = { task, project:field('project').value, scheduled_date };
-    submit(() => save(editingTask, values),editor.querySelector('[data-set-reminder]').checked);
+    let details;
+    try{details=detailFields?.read();}catch(error){editor.querySelector('[role="alert"]').textContent=error.message;return;}
+    submit(async()=>{
+      const saved=await save(editingTask,values);
+      if(saved && details && (planDetails[taskKey(saved)] || details.start_time || details.end_time || details.duration_minutes || details.category || details.colour!=='auto')){
+        editingTask=saved; // If the second write fails, retry edits this task, not a duplicate.
+        try{await savePlanDetails(taskKey(saved),details);}catch(error){throw Error('Task saved. Plan details could not be saved: '+error.message+' You can retry or cancel without duplicating the task.');}
+      }
+      return saved;
+    },editor.querySelector('[data-set-reminder]').checked);
   });
   field('task').addEventListener('input', () => field('task').setCustomValidity(''));
   editor.querySelector('[data-cancel]').addEventListener('click', closeEditor);
@@ -208,7 +300,7 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
     const days = $('#weekDays');
     const top = !root.hidden && days.children.length ? window.scrollY : null;
     const end = addDays(start, 6), today = dateKey(ukCalendarDate()), signedIn = isSignedIn();
-    if(signedIn){void loadWellbeing(dateKey(start));void loadFitness(dateKey(start));}else {checkins={};loadedWeek='';}
+    if(signedIn){void loadWellbeing(dateKey(start));void loadFitness(dateKey(start));void loadPlanDetails();}else {checkins={};loadedWeek='';}
     $('#weekRange').textContent = `${dateFormat.format(start)} – ${dateFormat.format(end)} ${end.getFullYear()}`;
     if (start.getFullYear() !== end.getFullYear()) $('#weekRange').textContent = `${dateFormat.format(start)} ${start.getFullYear()} – ${dateFormat.format(end)} ${end.getFullYear()}`;
     $('#weekSignIn').hidden = signedIn;
@@ -220,6 +312,7 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
     const notice = mealNotice(dateKey(start));
     $('#weekMealsNotice').textContent = notice; $('#weekMealsNotice').hidden = !notice;
     const coming=comingNotice();$('#weekComingNotice').textContent=coming;$('#weekComingNotice').hidden=!coming;
+    const detailNotice=$('#plannerDetailsNotice');if(detailNotice){detailNotice.textContent=detailsError;detailNotice.hidden=!signedIn||!detailsError;}
     const ideas=signedIn?getIdeas():[];
     const ideaList=$('#weekSomedayList');ideaList.replaceChildren();
     for(const idea of ideas){
@@ -277,15 +370,6 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
         content.append(summary);
       }
       const events=signedIn?getEvents(key):[];
-      if(events.length){
-        const title=document.createElement('h4');title.className='day-events-heading';title.textContent='Events & Appointments';content.append(title);
-        const list=document.createElement('ul');list.className='day-events';list.setAttribute('aria-label',dayFormat.format(date)+' events and appointments');
-        for(const event of events){const row=document.createElement('li'),button=document.createElement('button');button.type='button';button.className='week-event';button.setAttribute('aria-label','Edit event '+event.title);
-          const name=document.createElement('strong');name.textContent=event.title;const time=document.createElement('small');time.textContent=timing(event,key);
-          button.append(name,time);button.addEventListener('click',()=>editEvent(event));row.append(button);list.append(row);
-        }
-        content.append(list);
-      }
       const list = document.createElement('ul'); list.className = 'day-tasks'; list.setAttribute('aria-label', `${dayFormat.format(date)} tasks`);
       tasks.filter(task => task.scheduled_date === key && (!task.skipped || $('#includeSkipped').checked)).sort((a,b)=>Number(!!a.completed)-Number(!!b.completed)).forEach(task => {
         const row = document.createElement('li'); row.className = 'week-task' + (task.completed ? ' done' : ''); row.dataset.taskId = task.id; row.dataset.itemKey = taskKey(task);
@@ -304,7 +388,7 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
         check.setAttribute('aria-label', `Mark ${task.task} ${task.completed ? 'incomplete' : 'complete'}`);
         const name = document.createElement('span'); name.textContent = task.task; name.classList.add('week-task-name-drag');
         checkLabel.append(check, name); name.tabIndex=0; name.setAttribute('role','button'); name.setAttribute('aria-label','Edit '+task.task); name.addEventListener('click',()=>openEditor(task)); name.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openEditor(task);}});
-        const personal=task.project===null?taskMeta(task):null;if(personal?.start_time){const time=document.createElement('small');time.className='week-personal-time';time.textContent=personal.start_time.slice(0,5);checkLabel.append(time);}
+        const personal=task.project===null?taskMeta(task):null;
         if (task.routine_id) { const repeat = document.createElement('small'); repeat.className = 'repeat-icon'; repeat.textContent = '↻'; repeat.setAttribute('aria-label', 'Recurring task'); repeat.title = 'Recurring task'; checkLabel.append(repeat); }
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'week-edit'; edit.textContent = 'Edit'; edit.setAttribute('aria-label', `Edit ${task.task}`);
         edit.addEventListener('click', () => openEditor(task));
@@ -318,8 +402,30 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
           catch { check.checked = !!task.completed; }
           finally { check.disabled = false; edit.disabled = false; }
         });
-        row.append(checkLabel); list.append(row);
+        row.append(checkLabel);
+        addTiming(row,taskKey(task),task.project,'task',personal?.start_time||'');
+        if(task.project===null&&!task.routine_id)detailButton(row,taskKey(task),task.task,task.project,'task',personal?.start_time||'');
+        list.append(row);
       });
+      for(const event of events){
+        const row=document.createElement('li');row.className='week-task week-event-row';row.dataset.itemKey='event:'+event.id+':'+key;
+        const button=document.createElement('button');button.type='button';button.className='week-event';button.setAttribute('aria-label','Edit event '+event.title);
+        const name=document.createElement('strong');name.textContent=event.title;
+        const type=document.createElement('small');type.textContent='Event · '+(event.all_day?'All day':key!==event.start_date?'Continues':'Appointment');
+        button.append(name,type);button.addEventListener('click',()=>editEvent(event));row.append(button);
+        const fallback=key===event.start_date&&!event.all_day?event.start_time:'';
+        addTiming(row,row.dataset.itemKey,null,'event',fallback);
+        detailButton(row,row.dataset.itemKey,event.title,null,'event',fallback,key);
+        // A recurring or range event is moved within this date only; edit its calendar record to change date.
+        const handle=document.createElement('button');handle.type='button';handle.className='drag-handle';handle.textContent='Move event';handle.setAttribute('aria-label','Move event '+event.title);
+        row.append(handle);list.append(row);
+        if(fitnessRepository)attachTaskDrag(handle,row,event,async(_event,day,before)=>{
+          if(day!==key){alert('Edit the event to change its date. You can drag it within this day.');return;}
+          const keys=dayKeys(key).filter(k=>k!==row.dataset.itemKey),i=before?keys.indexOf(before):-1;
+          keys.splice(i<0?keys.length:i,0,row.dataset.itemKey);
+          try{await saveMixedOrder(key,keys);}catch(e){alert(e.message||'Could not reorder this event.');}
+        },()=>openPlanDetails(row.dataset.itemKey,event.title,null,'event',fallback,key));
+      }
       const exercises=fitnessSessions.filter(item=>item.scheduled_date===key).sort((a,b)=>a.position-b.position);
       for(const session of exercises){
         const row=document.createElement('li');row.className='week-task fitness-week-task';
@@ -336,9 +442,9 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
         state.onchange=()=>{const choice=state.value;state.value=session.status;openFitnessSession(session,choice);};
         const handle=document.createElement('button');handle.type='button';handle.textContent='Move exercise';handle.style.cssText='position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none';
         handle.tabIndex=-1;
-        row.append(title,state,handle);list.append(row);
+        row.append(title,state,handle);addTiming(row,row.dataset.itemKey,'Health & Fitness','fitness');detailButton(row,row.dataset.itemKey,session.title,'Health & Fitness','fitness');list.append(row);
         attachTaskDrag(handle,row,session,async(item,day,before)=>{
-          const oldDay=item.scheduled_date,fitnessKey='fitness:'+item.id;
+          useManualOrder();const oldDay=item.scheduled_date,fitnessKey='fitness:'+item.id;
           const currentKeys=targetDay=>[...document.querySelectorAll('.week-day')].find(el=>el.dataset.date===targetDay)?.querySelectorAll('.day-tasks .week-task');
           const destRows=Array.from(currentKeys(day)||[]).map(el=>el.dataset.itemKey).filter(k=>k&&k!==fitnessKey);
           const index=before?destRows.indexOf(before):-1;
@@ -366,11 +472,18 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
         for(const itemKey of savedOrder){const el=byKey.get(itemKey);if(el){list.append(el);byKey.delete(itemKey);}}
         for(const el of elements){if(byKey.has(el.dataset.itemKey))list.append(el);}
       }
+      if(sorting==='time'){
+        const rows=Array.from(list.children);
+        const sorted=rows.map((row,i)=>({row,i})).sort((a,b)=>{
+          const x=a.row.dataset.time||'99:99',y=b.row.dataset.time||'99:99';return x.localeCompare(y)||a.i-b.i;
+        });
+        sorted.forEach(({row})=>list.append(row));
+      }
       let completedToggle=null;
       if(signedIn){
         // Keep outstanding tasks first even when a saved drag order exists.
         for(const doneRow of Array.from(list.children).filter(el=>el.classList.contains('week-task')&&el.classList.contains('done')))list.append(doneRow);
-        const rows=Array.from(list.children).filter(el=>el.classList.contains('week-task')&&!el.classList.contains('fitness-week-task')&&!el.classList.contains('is-skipped'));
+        const rows=Array.from(list.children).filter(el=>el.classList.contains('week-task')&&!el.classList.contains('fitness-week-task')&&!el.classList.contains('week-event-row')&&!el.classList.contains('is-skipped'));
         const completed=rows.filter(el=>el.classList.contains('done')).length;
         const outstanding=rows.length-completed;
         const focus=document.createElement('div');focus.className='today-focus';
@@ -395,7 +508,10 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
       const add = document.createElement('button'); add.type = 'button'; add.className = 'day-add'; add.textContent = '+';
       add.setAttribute('aria-label', `Add task for ${dayFormat.format(date)} ${dateFormat.format(date)}`); add.disabled = !signedIn;
       add.addEventListener('click', () => openEditor(null, key));
-      content.append(list); if(completedToggle)content.append(completedToggle); day.append(heading, content, add);
+      content.append(list); if(completedToggle)content.append(completedToggle);
+      const actions=document.createElement('div');actions.className='planner-day-actions';
+      const newEvent=document.createElement('button');newEvent.type='button';newEvent.textContent='+ Add event';newEvent.disabled=!signedIn;newEvent.setAttribute('aria-label','Add event for '+dayFormat.format(date)+' '+dateFormat.format(date));newEvent.addEventListener('click',()=>addEvent(key));
+      actions.append(newEvent);content.append(actions);day.append(heading, content, add);
       // Past days in the current week collapse by default; manually opened days stay open.
       const currentWeek = true;
       if (signedIn) {
@@ -468,5 +584,5 @@ export function createWeeklyPlanner({ root, editor, projects, getTasks, isSigned
     if(exploreTask&&!exploreTaskShown){const row=[...root.querySelectorAll('.week-task[data-task-id]')].find(x=>String(x.dataset.taskId)===exploreTask);if(row){exploreTaskShown=true;const day=row.closest('.week-day');day?.classList.remove('is-collapsed');if(day){const content=day.querySelector('.week-day-content');if(content)content.hidden=false}const list=row.parentElement;if(list?.classList.contains('today-hide-done'))list.classList.add('today-show-done');row.style.outline='2px solid #956252';row.style.outlineOffset='3px';requestAnimationFrame(()=>row.scrollIntoView({block:'center',behavior:'smooth'}))}}
     onWeekChange(dateKey(start));
   }
-  return { render, refreshFitness:()=>loadFitness(dateKey(start),true), openEditor, getWeek:() => dateKey(start), setWeek:week => { if (validDate(week)) { start = monday(calendarDate(week)); render(); } }, reset() { start = monday(ukCalendarDate()); if (editor.open) closeEditor(); mover.reset(); render(); } };
+  return { render, refreshDetails:()=>loadPlanDetails(true), setManualOrder:useManualOrder, refreshFitness:()=>loadFitness(dateKey(start),true), openEditor, getWeek:() => dateKey(start), setWeek:week => { if (validDate(week)) { start = monday(calendarDate(week)); render(); } }, reset() { detailsEpoch++;planDetails={};detailsLoaded=detailsLoading=false;fitnessSessions=[];fitnessOrders={};fitnessWeek=fitnessLoading='';detailsError='';if(detailDialog?.open)detailDialog.close();start = monday(ukCalendarDate()); if (editor.open) closeEditor(); mover.reset(); render(); } };
 }

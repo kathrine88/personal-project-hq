@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light;
+  --paper: #EEE8DE; --ivory: #FBF5EC; --oxblood:#652F35; --green:#294536;
+  --moss:#78896D; --copper:#B16D47; --border:#D8C9BA; --ink:#51453C;
+  background: var(--paper); color:var(--ink); font-family:Arial,sans-serif;
+}
+*{box-sizing:border-box} body{margin:0} a{color:inherit} button{font:inherit}
+.roadmap-home{max-width:810px;margin:auto;padding:16px 16px 36px}
+.roadmap-explore{color:var(--oxblood);font-size:13px;letter-spacing:0;text-decoration:none;font-weight:600}
+.roadmap-hero{padding:20px 22px;background:var(--oxblood);color:var(--ivory);border-radius:14px;margin:8px 0 13px}
+.roadmap-hero h1{font:400 clamp(26px,6.4vw,39px)/1.12 Georgia,serif;margin:0 0 7px}
+.roadmap-hero p{font-size:13px;color:#F0E3D5;margin:0}
+.roadmap-status{font-size:13px;margin:9px 0;color:#77685B}
+.roadmap-status:empty{display:none}
+.roadmap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+.roadmap-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:17px 16px;border:1px solid var(--border);border-radius:14px;background:var(--ivory);text-decoration:none;min-height:220px;margin:0;overflow:hidden}
+a.roadmap-card:hover{border-color:#A88B77;background:#FFF9F0}a.roadmap-card:focus-visible,.roadmap-footer button:focus-visible,.roadmap-footer a:focus-visible{outline:3px solid var(--copper);outline-offset:3px}
+.roadmap-card h2{font:400 20px/1.13 Georgia,serif;color:var(--oxblood);margin:0;overflow-wrap:anywhere}
+.metric-caption{font:400 13px/1.35 Arial,sans-serif;color:#77685B;margin:0}
+.metric-large{font:400 28px/1 Georgia,serif;color:var(--green)}
+.roadmap-ring{--progress:0%;width:104px;height:104px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--moss) var(--progress),#E4D8C9 0);margin:0 auto;flex:none}
+.roadmap-ring span{width:81px;height:81px;border-radius:50%;background:var(--ivory);display:grid;place-items:center;color:var(--green);font:400 28px Georgia,serif}
+.roadmap-ring.small{width:65px;height:65px;margin:0}.roadmap-ring.small span{width:50px;height:50px;font-size:19px}
+.planner-card .metric-caption{text-align:center}.planner-card .heart-line{margin-top:auto;text-align:center}
+.heart-line{font-size:13px;line-height:1.35;color:var(--oxblood);margin:0;overflow-wrap:anywhere}
+.roadmap-detail,.roadmap-bars{display:grid;gap:8px;align-content:start;min-width:0}
+.roadmap-detail{border-top:1px solid #E5D9CC;padding-top:9px}
+.roadmap-bars{gap:9px}.bar-line{display:grid;gap:5px;min-width:0}
+.bar-label{display:flex;justify-content:space-between;gap:6px;align-items:baseline;font-size:13px;font-weight:400;color:var(--oxblood)}
+.bar-label span{min-width:0;overflow-wrap:anywhere}.bar-label b{font-size:12px;color:var(--green);white-space:nowrap;font-weight:600}
+.bar-track{height:6px;border-radius:10px;overflow:hidden;background:#E5D8CA}
+.bar-track i{height:100%;display:block;background:var(--green);border-radius:10px}
+.compact-progress{display:flex;align-items:center;gap:10px;min-width:0}
+.trend-area{display:flex;flex-direction:column;gap:7px;min-height:75px}
+.trend-area svg{display:block;width:100%;height:65px;overflow:visible}
+.trend-area .metric-caption{font-size:12px}
+.roadmap-photo{position:relative;padding:0;background:#776248;min-height:220px}
+.roadmap-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 52%}
+.roadmap-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:15px;font-size:13px;color:#775B51}
+.roadmap-footer button{background:none;cursor:pointer;color:var(--oxblood);border:1px solid var(--border);padding:8px 12px;border-radius:8px}
+.roadmap-footer a{text-underline-offset:3px}
+@media(min-width:700px){.roadmap-grid{gap:16px}.roadmap-card{min-height:244px;padding:23px 24px}.roadmap-card h2{font-size:23px}.roadmap-photo{padding:0}.roadmap-ring{width:113px;height:113px}.roadmap-ring span{width:87px;height:87px}}
+@media(max-width:400px){.roadmap-home{padding:10px 10px 25px}.roadmap-grid{gap:8px}.roadmap-card{padding:13px 11px;gap:9px;min-height:206px}.roadmap-card h2{font-size:18px}.roadmap-photo{padding:0}.metric-caption,.heart-line,.bar-label{font-size:12px}.compact-progress{gap:7px}.roadmap-ring.small{width:57px;height:57px}.roadmap-ring.small span{width:44px;height:44px;font-size:16px}}

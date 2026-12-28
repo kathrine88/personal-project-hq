@@ -47,7 +47,7 @@ const path = require('node:path');
       try { return route.fulfill({ contentType, body:fs.readFileSync(file) }); }
       catch { return route.abort(); }
     });
-    await page.goto('http://project.test/master-roadmap.html');
+    await page.goto('http://project.test/roadmap-archive.html');
     await page.waitForFunction(()=>document.querySelector('#weekLabel').textContent==='30 Nov – 6 Dec 2026');
     await page.waitForFunction(()=>document.querySelector('#fitbitStats').textContent.includes('1,234'));
     assert.match(await page.locator('#fitbitStatus').textContent(),/Last synced/);

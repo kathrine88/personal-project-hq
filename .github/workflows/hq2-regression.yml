@@ -1,0 +1,32 @@
+name: HQ 2.0 browser regression
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'master-roadmap.html'
+      - 'roadmap-archive.html'
+      - 'js/hq2-*'
+      - 'js/weekly-planner.js'
+      - 'js/planner-details.js'
+      - 'tests/hq2-browser.cjs'
+      - 'tests/planner-details.test.mjs'
+      - 'migrations/20261228_hq2_planner_details.sql'
+      - '.github/workflows/hq2-regression.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/hq2" --no-audit --no-fund playwright@1.62.1
+      - run: "$RUNNER_TEMP/hq2/node_modules/.bin/playwright" install --with-deps chromium
+      - run: node --test tests/planner-details.test.mjs
+      - run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/hq2/node_modules/playwright"
+          node tests/hq2-browser.cjs
+          node tests/roadmap-week-sync-browser.cjs
