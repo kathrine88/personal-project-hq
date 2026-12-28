@@ -29,7 +29,7 @@ const root=path.resolve(__dirname,'..');
   const card=name=>grid.getByRole('link',{name:new RegExp('^'+name)});
   const back=async()=>{await host.getByRole('link',{name:'Back to finances',exact:true}).click();await grid.waitFor();};
   await card('Debt freedom').click();
-  const credit=host.locator('.finance2-panel').filter({has:host.getByRole('heading',{name:'Credit card',exact:true})});
+  const credit=host.locator('.finance2-panel').filter({has:page.getByRole('heading',{name:'Credit card',exact:true})});
   await credit.getByRole('button',{name:'Update total'}).click();
   await dialog.getByRole('textbox',{name:'Current amount owed (£)'}).fill('750');
   await dialog.getByRole('textbox',{name:'Starting amount (£)'}).fill('1000');await save();

@@ -179,3 +179,6 @@ See [HQ2 Phase 4](docs/HQ2_PHASE_4.md) for the private health dashboard,
 manual ring readings, persistent lab results and self-care log. Existing
 planner check-ins, goals and health history remain intact. Oura's automatic
 connection is not configured; it requires a separately reviewed OAuth setup.
+
+See [HQ 2.0 release preflight](docs/HQ2_RELEASE.md) for the applied schema,
+isolation checks, browser verification, rollout and remaining follow-ups.
