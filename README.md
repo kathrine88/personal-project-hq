@@ -166,3 +166,9 @@ No project, finance or planner records are reset in this phase.
 See [HQ2 Phase 2](docs/HQ2_PHASE_2.md) for configurable dashboard cards,
 independent project pages, the owner-scoped layout migration and release checks.
 Previous project data and all planner entries remain intact.
+
+### HQ 2.0 · Finances
+
+See [HQ2 Phase 3](docs/HQ2_PHASE_3.md). New manual balance tracker for debt
+freedom, separate project/savings/house funds, and personal planning lists.
+Prior financial records are retained separately.

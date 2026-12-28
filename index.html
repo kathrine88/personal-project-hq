@@ -746,7 +746,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
 }
 </style>  <link rel="stylesheet" href="./js/project-workspace.css?v=phase2">
 <link rel="stylesheet" href="./js/finance.css?v=phase3">
-<link rel="stylesheet" href="./js/hq2-theme.css?v=1"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"></head>
+<link rel="stylesheet" href="./js/hq2-theme.css?v=1"><link rel="stylesheet" href="./js/project-dashboard.css?v=1"><link rel="stylesheet" href="./js/finance2.css?v=1"></head>
 <body>
 <main>
   <header class="masthead">
@@ -851,9 +851,10 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     </div>
     <section id="comingHistory" hidden><h2>Past events &amp; completed to-dos</h2><p class="editor-hint">Plans stay saved here. Uncheck a to-do to bring it back to Upcoming or Overdue.</p><div id="comingHistoryMonths"></div><p id="comingHistoryEmpty" class="editor-hint" hidden>No past events or completed dated to-dos yet.</p></section>
   </section>
+  <section id="finance2View" aria-label="Finances" hidden></section>
   <section id="moneyView" class="week-view" aria-labelledby="moneyHeading" hidden>
-    <h1 id="moneyHeading" tabindex="-1">Money Tracker</h1>
-    <nav class="money-tabs" aria-label="Money Tracker"><a href="#money" data-money-tab="dashboard">Dashboard</a><a href="#money-daily" data-money-tab="daily">Daily Money</a><a href="#money-purchases" data-money-tab="purchases">Purchase List</a></nav><section aria-label="Allocate money" style="background:#e8d8ca;border:1px solid #d7c2b1;border-radius:14px;padding:13px;margin:9px 0 13px;color:#584a41">
+    <a class="hq2-project-back" href="#money">Back to finances</a><h1 id="moneyHeading" tabindex="-1">Previous financial records</h1><p class="editor-hint">Earlier financial records are separate from your new balance tracker. Project purchases are still shared.</p>
+    <nav class="money-tabs" aria-label="Money Tracker"><a href="#money-archive" data-money-tab="dashboard">Previous dashboard</a><a href="#money-daily" data-money-tab="daily">Daily Money</a><a href="#money-purchases" data-money-tab="purchases">Purchase List</a></nav><section aria-label="Allocate money" style="background:#e8d8ca;border:1px solid #d7c2b1;border-radius:14px;padding:13px;margin:9px 0 13px;color:#584a41">
       <div style="font:normal 21px Georgia,serif;color:#294536;margin-bottom:5px">Where is this money going?</div>
       <p style="font-size:12px;margin:0 0 10px">Choose what you’re funding, then record the amount in the right pot.</p>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end">
@@ -1005,6 +1006,10 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { ukCalendarDate, dateKey } from "./js/dates.js?v=uk-week";
   import { createTaskRepository } from "./js/task-repository.js";
   import { createMoneyRepository } from "./js/money-repository.js?v=phase2";
+  import { newMoneyId } from "./js/money-core.js";
+  import { createFinance2View } from "./js/finance2-view.js";
+  import { createFinance2Repository } from "./js/finance2-repository.js";
+  import { readFinanceRoute } from "./js/finance2-core.js";
   import { createMoneyView } from "./js/money-view.js?v=phase3";
   import { createMealRepository } from "./js/meal-repository.js?v=20261026-meals";
   import { createMealPlanner } from "./js/meal-planner.js?v=20261026-tableheader";
@@ -1225,7 +1230,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
     form.addEventListener('submit',async e=>{
       e.preventDefault();if(saving)return;const name=input.value.trim();if(!name)return;
-      const token=authVersion,id=crypto.randomUUID();saving=true;[...form.elements].forEach(x=>x.disabled=true);
+      const token=authVersion,id=newMoneyId();saving=true;[...form.elements].forEach(x=>x.disabled=true);
       try{
         const data=await projectRepository.load('Home Projects');
         if(token!==authVersion||!signedIn)throw Error('Your session changed. Sign in again.');
@@ -1270,6 +1275,9 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   window.addEventListener('pageshow',()=>{void workspace.refresh();});
   setInterval(()=>{if (!document.hidden && !$('projectView').hidden) void workspace.refresh();},45000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void workspace.refresh();});
+  const finance2=createFinance2View({root:$('finance2View'),repository:createFinance2Repository(supabase),isSignedIn:()=>signedIn,signIn});
+  window.addEventListener('pageshow',()=>{if(readFinanceRoute(location.hash))void finance2.refresh();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&readFinanceRoute(location.hash))void finance2.refresh();});
   const moneyView = createMoneyView({root:$("moneyView"),editor:$("moneyEditor"),repository:moneyRepository,client:supabase,isSignedIn:() => signedIn,signIn});
   const projectView = createProjectView({root:$("projectView"), editor:$("projectEditor"), projects, repository:projectRepository, moneyRepository, archivePhase:(project,phase)=>workspaceRepository.phase(project,phase,'archive',true), isSignedIn:() => signedIn, signIn, getPlannerTasks:() => items, taskDetailsRepository:createTaskDetailRepository(supabase), reloadPlannerTasks:()=>loadTasks(), wellbeingRepository, weightRepository, workoutRepository, goalsRepository, openTasks:project => {
     selected = project; $("newProject").value = project; updateSelection(); renderTasks();
@@ -1325,9 +1333,10 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     $("remindersView").hidden=!remindersActive;
     const comingActive=['#coming','#coming-history'].includes(location.hash);
     weekActive = location.hash === '#week';
-    const routinesActive = location.hash === '#routines', mealsActive = location.hash === '#meals', moneyActive = ['#money','#money-daily','#money-purchases'].includes(location.hash), homeActive = !weekActive && !routinesActive && !mealsActive && !moneyActive && !projectActive && !libraryActive && !comingActive && !remindersActive;
+    const financePage=readFinanceRoute(location.hash),oldMoneyActive=['#money-archive','#money-daily','#money-purchases'].includes(location.hash);
+    const routinesActive = location.hash === '#routines', mealsActive = location.hash === '#meals', moneyActive = !!financePage||oldMoneyActive, homeActive = !weekActive && !routinesActive && !mealsActive && !moneyActive && !projectActive && !libraryActive && !comingActive && !remindersActive;
     $("homeView").hidden = !homeActive;
-    if (homeActive && signedIn) void refreshArchivedProjects(); $("weekView").hidden = !weekActive; $("routinesView").hidden = !routinesActive; $("mealView").hidden = !mealsActive; $("moneyView").hidden = !moneyActive;
+    if (homeActive && signedIn) void refreshArchivedProjects(); $("weekView").hidden = !weekActive; $("routinesView").hidden = !routinesActive; $("mealView").hidden = !mealsActive; $("moneyView").hidden = !oldMoneyActive; $("finance2View").hidden=!financePage;
     $("comingView").hidden = !comingActive;if(comingActive)comingView.open(location.hash);
     $("projectView").hidden = !projectActive; $("sourceView").hidden = !libraryActive;
     if (libraryActive) sourceView.open(libraryActive); else sourceView.close();
@@ -1344,9 +1353,10 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
     if (weekActive) planner.render();
     if (routinesActive) routinesView.render();
     if (mealsActive) mealPlanner.open(planner.getWeek());
-    if (moneyActive) {moneyView.open(location.hash);if(signedIn)$("moneyReload").click();}
+    if(financePage) finance2.open(financePage);else finance2.close();
+    if (oldMoneyActive) {moneyView.open(location.hash);if(signedIn)$("moneyReload").click();}
     if (remindersActive) remindersView.open(location.hash);
-    if (focus) { const target = (projectActive && $('projectView').classList.contains('workspace-hq2') && $('projectWorkspace').querySelector('h1')) || $(weekActive ? 'weekHeading' : routinesActive ? 'routinesHeading' : mealsActive ? 'mealHeading' : moneyActive ? 'moneyHeading' : projectActive ? 'projectHeading' : libraryActive ? 'sourceHeading' : comingActive ? 'comingHeading' : remindersActive ? 'remindersHeading' : 'pageTitle'); target.tabIndex = -1; target.focus(); }
+    if (focus) { const target = (financePage && $('finance2View').querySelector('h1')) || (projectActive && $('projectView').classList.contains('workspace-hq2') && $('projectWorkspace').querySelector('h1')) || $(weekActive ? 'weekHeading' : routinesActive ? 'routinesHeading' : mealsActive ? 'mealHeading' : moneyActive ? 'moneyHeading' : projectActive ? 'projectHeading' : libraryActive ? 'sourceHeading' : comingActive ? 'comingHeading' : remindersActive ? 'remindersHeading' : 'pageTitle'); target.tabIndex = -1; target.focus(); }
   }
   window.addEventListener('hashchange', () => showView(true));
   $("retryExtras").addEventListener('click', () => runOperation('Loading routines...', loadTasks));
@@ -1455,7 +1465,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
       document.querySelectorAll(".count").forEach(el => el.textContent = "");
       $("loginHint").textContent = "Sign in to open your projects and bring your plans to life.";
       extras = { routines:[], exceptions:[], positions:[] }; extrasReady = false;
-      remindersView.reset(); comingView.reset(); sourceView.reset(); projectView.reset(); workspace.close(); moneyView.reset(); mealPlanner.reset(); planner.reset(); routinesView.reset();
+      remindersView.reset(); comingView.reset(); sourceView.reset(); projectView.reset(); workspace.close(); finance2.reset(); moneyView.reset(); mealPlanner.reset(); planner.reset(); routinesView.reset();
     }
     pushSettings.reset();
     if (value && $("pushSettings").open) void pushSettings.refresh();

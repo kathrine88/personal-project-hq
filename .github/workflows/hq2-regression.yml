@@ -12,6 +12,10 @@ on:
       - 'js/project-*.js'
       - 'js/project-*.css'
       - 'tests/hq2-project-*'
+      - 'js/finance2*'
+      - 'tests/hq2-finance-*'
+      - 'tests/finance2.test.mjs'
+      - 'migrations/20261228_hq2_finance_snapshots.sql'
       - 'tests/project-dashboard.test.mjs'
       - 'migrations/20261228_hq2_project_dashboards.sql'
       - 'tests/planner-details.test.mjs'
@@ -30,9 +34,10 @@ jobs:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/hq2" --no-audit --no-fund playwright@1.62.1
       - run: "$RUNNER_TEMP/hq2/node_modules/.bin/playwright" install --with-deps chromium
-      - run: node --test tests/planner-details.test.mjs tests/project-dashboard.test.mjs
+      - run: node --test tests/planner-details.test.mjs tests/project-dashboard.test.mjs tests/finance2.test.mjs
       - run: |
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/hq2/node_modules/playwright"
           node tests/hq2-browser.cjs
           node tests/hq2-project-browser.cjs
+          node tests/hq2-finance-browser.cjs
           node tests/roadmap-week-sync-browser.cjs

@@ -17,6 +17,7 @@ const table={
  hq_debt_entries:[{id:1,account_id:'d1',kind:'payment',amount_pence:25000},{id:2,account_id:'d2',kind:'payment',amount_pence:50000}],
  hq_savings_pots:[{id:'pot1',name:'Savings',target_pence:100000},{id:'pot2',name:'House',target_pence:1000000}],
  hq_savings_entries:[{id:1,pot_id:'pot1',amount_pence:10000},{id:2,pot_id:'pot2',amount_pence:20000}],
+ hq2_finance_snapshots:[{id:'snap-1',account_key:'overdraft',balance_pence:75000,baseline_pence:100000,target_pence:null,created_at:date+'T12:00:00Z'},{id:'snap-2',account_key:'credit_card',balance_pence:50000,baseline_pence:100000,target_pence:null,created_at:date+'T12:00:00Z'}],
  hq_fitness_sessions:[],hq_fitness_planner_order:[]
 };
 const events=[{id:eventId,owner_id:owner,kind:'event',title:'Lunch appointment',start_date:date,end_date:null,start_time:'12:30:00',all_day:false,notes:'',version:1,repeat_rule:'never',reminder_schedule:'none'}];

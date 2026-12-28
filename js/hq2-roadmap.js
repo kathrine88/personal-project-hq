@@ -7,11 +7,12 @@ import {currentRoadmapWeek} from './roadmap-week.js';
 import {createProjectRepository} from './project-repository.js';
 import {progress, ordered, projectRoute, projectDashboardRoute} from './project-core.js';
 import {cardStats,scopePhase,scopedRows} from './project-dashboard-core.js';
-import {debtTotals,savingsBalances} from './finance-core.js';
+import {createFinance2Repository} from './finance2-repository.js';
+import {accountSummary,DEBTS} from './finance2-core.js';
+import {gbp} from './money-core.js';
 const client=createClient('https://rilqlmsojlplbaoxkztc.supabase.co','sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627');
 const $=id=>document.getElementById(id);
 const node=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
-const fmt=n=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:0}).format(Number(n)/100);
 const text=(id,content)=>{$(id).textContent=content;};
 function heart(target,content){target.append(node('p','♡ '+content,'heart-line'));}
 function ring(id,percent,label){
@@ -71,22 +72,19 @@ async function health(token){
  }else heart(detail,'Milestones unavailable');
 }
 async function finances(token){
- const [debts,pots]=await Promise.allSettled([Promise.all([list('hq_debt_accounts'),list('hq_debt_entries')]),Promise.all([list('hq_savings_pots'),list('hq_savings_entries')])]);
- if(!current(token))return;
- const host=$('finance-summary');host.replaceChildren();
- if(debts.status==='fulfilled'){
-   const [a,e]=debts.value;for(const d of debtTotals(a,e))bar(host,d.name,d.progress+'%',d.progress);
-   if(!a.length)host.append(node('p','No debts configured','metric-caption'));
- }else host.append(node('p','Debt balances unavailable','metric-caption'));
- if(pots.status==='fulfilled'){
-   const [a,e]=pots.value;const summaries=savingsBalances(a,e);
-   for(const [label,matcher] of [['Savings',/^(general |personal )?savings$/i],['House',/house|home deposit/i]]){
-     const pot=summaries.find(p=>matcher.test(p.name)&&!p.archived);
-     if(!pot){bar(host,label,'Not set',null);continue;}
-     const target=Number(pot.target_pence||0),percent=target>0?Math.round(Number(pot.balance)*100/target):null;
-     bar(host,label,percent==null?fmt(pot.balance):percent+'%',percent);
+ const host=$('finance-summary');
+ try{
+   const rows=await createFinance2Repository(client).loadSnapshots();
+   if(!current(token))return;
+   host.replaceChildren();
+   for(const [key,label] of [['overdraft','Overdraft'],['credit_card','Credit card'],['project_fund','Project funds'],['savings','Savings'],['house','House']]){
+     const a=accountSummary(rows,key),isDebt=DEBTS.includes(key);
+     const value=a.balance===null?'Not set':a.percent!==null&&isDebt?a.percent+'%':a.percent!==null&&a.target!==null?a.percent+'%':gbp(a.balance);
+     bar(host,label,value,a.percent);
    }
- }else host.append(node('p','Savings unavailable','metric-caption'));
+ }catch{
+   if(current(token)){host.replaceChildren(node('p','New finance totals not available yet','metric-caption'));}
+ }
 }
 async function projectWorkspace(project) {
  const {data,error}=await client.rpc('hq_project_workspace',{p_project:project});
