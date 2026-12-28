@@ -56,4 +56,4 @@ With Playwright and Chromium installed:
 `node tests/hq2-browser.cjs`.
 The new browser regression uses entirely synthetic authenticated fixtures and
 intercepts all external network calls. The previous roadmap browser tests
-run against the archived page. 
+run against the archived page.

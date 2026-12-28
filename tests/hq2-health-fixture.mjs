@@ -45,8 +45,9 @@ table.hq_workout_completions=[{id:1,completed_on:date,routine_name:'Gentle walk'
 table.hq_workout_routines=[];
 let next=4;
 export function createClient(){
+let callback;const signed=()=>localStorage.getItem('qa-hq2-signed')!=='no';
 const reply=(data,error=null)=>Promise.resolve({data,error});
-return {auth:{getUser:()=>reply({user:{id:owner}}),getSession:()=>reply({session:{user:{id:owner},access_token:'mock-preview'}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
+return {auth:{getUser:()=>reply({user:signed()?{id:owner}:null}),getSession:()=>reply({session:signed()?{user:{id:owner},access_token:'mock-preview'}:null}),onAuthStateChange:fn=>{callback=fn;return {data:{subscription:{unsubscribe(){}}}}},signInWithPassword:()=>{localStorage.setItem('qa-hq2-signed','yes');return reply({user:{id:owner}})},signOut:()=>{localStorage.setItem('qa-hq2-signed','no');callback?.('SIGNED_OUT');return reply(null)}},
 rpc(name,args){
  if(name==='hq_coming_snapshot')return reply(events);
  if(name==='hq_coming_change'){const row={id:args.p_id,owner_id:owner,version:1,...args.p_values};events.push(row);return reply({entry_id:args.p_id,entry:row});}

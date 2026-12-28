@@ -10,7 +10,7 @@ create table public.hq_project_dashboard_layouts (
   primary key (owner_id,project,scope)
 );
 alter table public.hq_project_dashboard_layouts enable row level security;
-revoke all on public.hq_project_dashboard_layouts from anon, authenticated;
+revoke all on public.hq_project_dashboard_layouts from public, anon, authenticated;
 grant select, insert, update on public.hq_project_dashboard_layouts to authenticated;
 create policy "Owner reads dashboard layouts" on public.hq_project_dashboard_layouts for select to authenticated using ((select auth.uid())=owner_id);
 create policy "Owner creates dashboard layouts" on public.hq_project_dashboard_layouts for insert to authenticated with check ((select auth.uid())=owner_id);
