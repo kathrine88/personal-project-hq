@@ -138,3 +138,14 @@
 @media(prefers-reduced-motion:reduce){#projectView.workspace-hq2 #projectWorkspace .journal-check-circle{animation:none!important}}
 #projectView.workspace-hq2 #projectWorkspace .journal-purchase-preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #projectView.workspace-hq2 #projectWorkspace .journal-feedback button:disabled{opacity:.5}
+
+/* Independent checklist hit targets: title buttons never cover the completion column. */
+#projectView.workspace-hq2 #projectWorkspace .journal-row:is(.journal-tasks-row,.journal-shopping-row){display:grid!important;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:6px;isolation:isolate}
+#projectView.workspace-hq2 #projectWorkspace .journal-shopping-row{grid-template-columns:48px minmax(0,1fr) minmax(0,max-content)!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-row:is(.journal-tasks-row,.journal-shopping-row)>.journal-check{grid-column:1;grid-row:1;position:relative;z-index:2;justify-self:start;align-self:start;width:48px!important;min-width:48px!important;max-width:48px!important;height:48px!important;min-height:48px!important;max-height:48px!important;touch-action:manipulation;cursor:pointer;pointer-events:auto!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-row:is(.journal-tasks-row,.journal-shopping-row)>.journal-row-copy{grid-column:2;grid-row:1;position:relative;z-index:0;min-width:0;overflow-wrap:anywhere}
+#projectView.workspace-hq2 #projectWorkspace .journal-row:is(.journal-tasks-row,.journal-shopping-row) .workspace-row-title{position:relative;max-width:100%;margin-inline:0!important;touch-action:manipulation}
+#projectView.workspace-hq2 #projectWorkspace .journal-check-circle{pointer-events:none}
+#projectView.workspace-hq2 #projectWorkspace .journal-check:focus-visible{outline:2px solid var(--journal-green);outline-offset:1px;border-radius:50%}
+#projectView.workspace-hq2 #projectWorkspace .journal-shopping-row>.journal-price{grid-column:3;grid-row:1;align-self:center;max-width:88px;overflow-wrap:anywhere}
+.workspace-dialog .journal-quick-item{font:400 18px/1.3 Georgia,serif;color:#294633;margin:.15rem 0 .5rem;overflow-wrap:anywhere}

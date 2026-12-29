@@ -216,7 +216,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     form.append(wrapper);
     return input;
   }
-  function edit(title, build, submit, refreshPlanner = false) {
+  function edit(title, build, submit, refreshPlanner = false, submitLabel = 'Save') {
     if (modal?.open) return;
     const focused = document.activeElement;
     modal=el('dialog',null,'workspace-dialog');
@@ -229,7 +229,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     const actions=el('div',null,'workspace-actions');
     const close=()=>modal?.close();
     const cancel=button('Cancel',close);
-    const submitButton=el('button','Save','primary');
+    const submitButton=el('button',submitLabel,'primary');
     submitButton.type='submit';
     actions.append(cancel,submitButton);
     form.append(message,actions);
@@ -442,6 +442,60 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       ...(row.tags || [])];
   }
 
+  function quickPurchase(row) {
+    if (busy || loading || failure || !data || !isSignedIn()) return;
+    // Completing a purchase must never invent an actual cost or change its unrelated fields.
+    // A finished tick reopens only after an explicit confirmation, because spend may be removed.
+    if (row.completed) {
+      return edit('Return to shopping list?',form=>{
+        form.append(el('p',row.title,'journal-quick-item'));
+        form.append(el('p',row.status==='purchased'
+          ? 'This will remove the recorded purchase spend from Money Tracker and mark it as still to buy.'
+          : 'This will mark the item as still to buy.','editor-hint'));
+        return ()=>({status:'planned',actual_pence:null,purchase_date:null});
+      },(p,values)=>repository.shopping(p,row,values),false,'Return to list');
+    }
+    const today=new Date();
+    const localDate=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+    return edit('Tick off purchase',form=>{
+      form.append(el('p',row.title,'journal-quick-item'));
+      const status=field(form,'quick-status','How did you get it?','purchased','select',[['purchased','Bought it'],['owned','Already owned / no purchase']]);
+      const actual=field(form,'quick-actual','Actual paid (£)','','text');actual.required=true;actual.inputMode='decimal';actual.placeholder='0.00';
+      const date=field(form,'quick-date','Purchase date',localDate,'date');
+      const sync=()=>{
+        const bought=status.value==='purchased';
+        actual.parentElement.hidden=!bought;date.parentElement.hidden=!bought;
+        actual.required=bought;date.required=bought;
+      };
+      status.addEventListener('change',sync);sync();
+      return ()=>({
+        status:status.value,
+        actual_pence:status.value==='purchased'?parsePounds(actual.value):null,
+        purchase_date:status.value==='purchased'?date.value:null
+      });
+    },(p,values)=>repository.shopping(p,row,values),false,'Tick off');
+  }
+
+  function checklistButton(kind,row) {
+    const check=button('',event=>{
+      event.preventDefault();event.stopPropagation();
+      if(kind==='tasks')void toggleCompletion(row);
+      else quickPurchase(row);
+    },'journal-check'+(kind==='shopping'?' journal-purchase-check':''));
+    check.disabled=busy||loading||!!failure;
+    check.setAttribute('role','checkbox');
+    check.setAttribute('aria-checked',String(!!row.completed));
+    check.setAttribute('aria-label',(row.completed?'Mark incomplete: ':kind==='tasks'?'Complete: ':'Tick off purchase: ')+row.title);
+    if(kind==='shopping')check.setAttribute('aria-haspopup','dialog');
+    if(kind==='tasks'){
+      check.dataset.completionKey=row.key;
+      if(animateKey===row.key)check.classList.add('just-completed');
+    }
+    const mark=el('span',row.completed?'✓':'','journal-check-circle');
+    mark.setAttribute('aria-hidden','true');check.append(mark);
+    return check;
+  }
+
   function rowView(kind,row) {
     const item=el('li',null,'workspace-row journal-row journal-'+kind+'-row');
     item.dataset.workspaceItem=row.key || row.id;
@@ -450,12 +504,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     const main=button(row.title,()=>recordEditor(kind,row),'workspace-row-title');
     copy.append(main);
     if(kind==='tasks'){
-      const check=button('',()=>void toggleCompletion(row),'journal-check');
-      check.setAttribute('role','checkbox');check.setAttribute('aria-checked',String(!!row.completed));
-      check.setAttribute('aria-label',(row.completed?'Mark incomplete: ':'Complete: ')+row.title);
-      check.dataset.completionKey=row.key;check.disabled=busy||!!failure;
-      if(animateKey===row.key)check.classList.add('just-completed');
-      check.append(el('span',row.completed?'✓':'','journal-check-circle'));
+      const check=checklistButton('tasks',row);
       item.append(check,copy);
       const label=[!['ready','completed'].includes(row.status)?TASK_STATES[row.status]:'',row.minutes?row.minutes+' min':'',row.weather&&row.weather!=='any'?WEATHER[row.weather]:'',row.scheduled_date?'Planner '+row.scheduled_date:'',row.optional?'Optional':''].filter(Boolean).join(' · ');
       if(label)copy.append(el('small',label,'journal-row-meta'));
@@ -464,9 +513,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     }
     item.append(copy);
     if(kind==='shopping'){
-      const check=button('',()=>recordEditor('shopping',row),'journal-check journal-purchase-check');
-      check.setAttribute('aria-label',(row.completed?'Edit purchase: ':'Record purchase: ')+row.title);
-      check.append(el('span',row.completed?'✓':'','journal-check-circle'));item.prepend(check);
+      const check=checklistButton('shopping',row);item.prepend(check);
       const price=row.status==='purchased'?gbp(row.actual_pence):row.status==='owned'?'Already owned':row.estimated_pence==null?'Unpriced':gbp(row.estimated_pence);
       const priceEl=el('span',price,'journal-price');if(row.estimated_pence==null&&row.status==='planned')priceEl.classList.add('is-unpriced');
       const meta=[row.status==='planned'?'':SHOP_STATES[row.status],row.priority?row.priority[0].toUpperCase()+row.priority.slice(1)+' priority':'',row.optional?'Optional':''].filter(Boolean).join(' · ');
