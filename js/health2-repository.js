@@ -1,6 +1,8 @@
-import {cleanDaily,cleanLab,cleanCare} from './health2-core.js';
+import {cleanDaily,cleanLab,cleanCare} from './health2-core.js?v=hq28';
+import {createPersonalListRepository} from './personal-list-repository.js';
 const DAILY='hq2_health_daily',LABS='hq2_health_labs',CARE='hq2_health_care';
 export function createHealth2Repository(client){
+ const personal=createPersonalListRepository(client);
  async function owner(){const {data,error}=await client.auth.getUser();if(error||!data?.user)throw Error('Sign in to view your private health records.');return data.user.id;}
  async function checked(query){
    const {data,error}=await query;
@@ -18,6 +20,10 @@ export function createHealth2Repository(client){
    daily:()=>list(DAILY,'day,source,sleep_minutes,sleep_score,readiness_score,activity_score,steps,resting_hr,hrv_ms','day'),
    labs:()=>list(LABS,'id,tested_on,panel,marker,result,unit,reference_range,lab_flag,notes','id'),
    care:()=>list(CARE,'id,day,title,notes','id'),
+   careGoals:()=>personal.list('care_goal'),
+   saveCareGoal:(values,id)=>personal.save('care_goal',values,id),
+   completeCareGoal:(id,value,expected)=>personal.complete(id,value,expected),
+   removeCareGoal:id=>personal.remove('care_goal',id),
    async saveDaily(values){const row=cleanDaily(values),uid=await owner();await checked(client.from(DAILY).upsert({owner_id:uid,...row},{onConflict:'owner_id,day'}));},
    saveLab:(values,id=crypto.randomUUID())=>save(LABS,cleanLab(values),id),
    async saveLabs(values,ids=values.map(()=>crypto.randomUUID())){
