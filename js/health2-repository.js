@@ -1,4 +1,4 @@
-import {createOuraClient,mergeDaily} from './oura-client.js?v=1';
+import {createOuraClient,mergeDaily} from './oura-client.js?v=2';
 import {cleanDaily,cleanLab,cleanCare} from './health2-core.js?v=hq28';
 import {createPersonalListRepository} from './personal-list-repository.js';
 const DAILY='hq2_health_daily',LABS='hq2_health_labs',CARE='hq2_health_care';
