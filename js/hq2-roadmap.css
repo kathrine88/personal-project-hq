@@ -96,3 +96,5 @@ a.roadmap-card:hover{border-color:#A88B77;background:#FFF9F0}a.roadmap-card:focu
  .roadmap-card h2{font-size:clamp(17px,4.7vw,19px)}
  .roadmap-hero{padding:14px 14px}
 }
+/* A long Garden subsection name must never squeeze its percentage onto two lines. */
+#garden-summary .bar-label b{flex:none;white-space:nowrap;overflow-wrap:normal}
