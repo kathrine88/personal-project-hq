@@ -1074,6 +1074,6 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       void load();
     },
     refresh:load,
-    close() { cancelDrag();reorderMode=false;reorderNotice='';orderSaving=false;epoch++; project=''; scope='all';cardId='';layout=null;activeCard=null;scopedPhase=null;pendingFocus=null;data=null; loading=false; busy=false; modal?.close(); host.replaceChildren(); overall.hidden=true; onAvailable(false); }
+    close() { cancelDrag();reorderMode=false;reorderNotice='';epoch++; project=''; scope='all';cardId='';layout=null;activeCard=null;scopedPhase=null;pendingFocus=null;data=null; loading=false; busy=false; modal?.close(); host.replaceChildren(); overall.hidden=true; onAvailable(false); }
   };
 }
