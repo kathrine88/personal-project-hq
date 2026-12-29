@@ -40,3 +40,101 @@
 #projectWorkspace .hq2-project-card progress::-moz-progress-bar{background:#294536;border-radius:8px}
 #homeView .hero{padding:18px 20px!important;border-radius:14px!important;margin:7px 0 13px!important}
 #homeView .hero h1{font:400 clamp(26px,6vw,38px)/1.12 Georgia,serif!important;margin:0!important}
+
+/* Project journal — deliberately confined to individual project routes. */
+#projectView.workspace-hq2 #projectWorkspace { --journal-ink:#652F35;--journal-green:#294536;--journal-sage:#78896D;--journal-paper:#FBF5EC;--journal-line:#D8C9BA;--journal-track:#E4D8C9;--journal-muted:#77685B; }
+#projectView.workspace-hq2 #projectWorkspace .journal-breadcrumb{display:flex;align-items:center;gap:9px;margin:0 0 7px;padding:3px 0;color:var(--journal-muted)!important;font:400 12px/1.5 system-ui,sans-serif;text-decoration:none;min-height:32px}
+#projectView.workspace-hq2 #projectWorkspace .journal-crumb{color:var(--journal-muted);text-decoration:underline;text-underline-offset:3px;font-weight:400}
+#projectView.workspace-hq2 #projectWorkspace .journal-heading{background:none;border:0;border-radius:0;box-shadow:none;padding:0!important;margin:0 0 11px!important;color:var(--journal-ink)}
+#projectView.workspace-hq2 #projectWorkspace .journal-heading h1{font:400 clamp(28px,7vw,38px)/1.14 Georgia,serif!important;color:var(--journal-ink)!important;margin:0!important;letter-spacing:-.025em;outline:none}
+#projectView.workspace-hq2 #projectWorkspace .journal-heading p{font:400 13px/1.5 system-ui,sans-serif;color:var(--journal-muted);margin:5px 0 0}
+#projectView.workspace-hq2 #projectWorkspace .journal-intro{display:grid;gap:9px;margin-bottom:14px}
+#projectView.workspace-hq2 #projectWorkspace .journal-intro .journal-heading{margin:0!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-photo{display:block;width:100%;height:clamp(130px,38vw,230px);object-fit:cover;object-position:center 45%;border:1px solid var(--journal-line);border-radius:12px}
+#projectView.workspace-hq2 #projectWorkspace .journal-overall{display:grid;gap:5px;padding:1px 0 0}
+#projectView.workspace-hq2 #projectWorkspace .journal-overall-label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;font:400 12px/1.4 system-ui,sans-serif;color:var(--journal-muted)}
+#projectView.workspace-hq2 #projectWorkspace .journal-overall-label span:first-child{color:var(--journal-ink)}
+#projectView.workspace-hq2 #projectWorkspace :is(.journal-overall,.journal-chapter-stats,.journal-panel) progress{display:block;appearance:none;border:0;border-radius:9px;width:100%;height:5px;background:var(--journal-track);overflow:hidden}
+#projectView.workspace-hq2 #projectWorkspace :is(.journal-overall,.journal-chapter-stats,.journal-panel) progress::-webkit-progress-bar{background:var(--journal-track)}
+#projectView.workspace-hq2 #projectWorkspace :is(.journal-overall,.journal-chapter-stats,.journal-panel) progress::-webkit-progress-value{background:var(--journal-sage);border-radius:9px}
+#projectView.workspace-hq2 #projectWorkspace :is(.journal-overall,.journal-chapter-stats,.journal-panel) progress::-moz-progress-bar{background:var(--journal-sage);border-radius:9px}
+#projectView.workspace-hq2 #projectWorkspace .journal-next{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#F4EEE3;border:1px solid var(--journal-line);border-left:3px solid var(--journal-sage);border-radius:10px;padding:11px 12px;margin:0 0 3px}
+#projectView.workspace-hq2 #projectWorkspace .journal-next-copy{min-width:0;flex:1}
+#projectView.workspace-hq2 #projectWorkspace .journal-next-label{color:var(--journal-ink);font:400 12px/1.4 system-ui,sans-serif;margin:0 0 3px}
+#projectView.workspace-hq2 #projectWorkspace .journal-next-task{display:block;text-align:left;background:transparent!important;border:0!important;padding:0!important;min-height:0;color:var(--journal-green)!important;font:400 18px/1.28 Georgia,serif!important;margin:0;white-space:normal;overflow-wrap:anywhere}
+#projectView.workspace-hq2 #projectWorkspace .journal-next-link{flex:none;font:400 12px system-ui,sans-serif;color:var(--journal-ink);text-underline-offset:3px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-dashboard-tools{margin:0 0 5px;min-height:36px}
+#projectView.workspace-hq2 #projectWorkspace .journal-text-control{border:0!important;background:transparent!important;color:var(--journal-ink)!important;padding:8px 0!important;font:400 12px/1.4 system-ui,sans-serif!important;text-decoration:underline;text-underline-offset:3px;min-height:36px;box-shadow:none!important}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-grid{gap:9px;margin-bottom:10px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-card{min-height:108px;gap:5px;padding:11px 12px;border-radius:12px;justify-content:flex-start}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-card h2{font:400 clamp(17px,4.7vw,23px)/1.12 Georgia,serif!important;margin:0 0 3px}
+#projectView.workspace-hq2 #projectWorkspace .journal-ring-pair{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-ring{width:56px;height:56px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-ring span{width:44px;height:44px;font-size:17px}
+#projectView.workspace-hq2 #projectWorkspace .journal-ring-pair .hq2-card-caption{flex:1;min-width:48px;text-align:left;font-size:11px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-card-number{font-size:clamp(24px,6vw,31px)}
+#projectView.workspace-hq2 #projectWorkspace .hq2-card-caption{font-size:12px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-card-next{font-size:12px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-card progress{height:5px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-card[data-card-kind="notes"]{grid-column:1/-1;min-height:0;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;row-gap:1px}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-card[data-card-kind="notes"] h2{grid-row:1;grid-column:1}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-card[data-card-kind="notes"] .hq2-card-number{grid-row:1/span 2;grid-column:2}
+#projectView.workspace-hq2 #projectWorkspace .hq2-project-card[data-card-kind="notes"] .hq2-card-caption{grid-column:1}
+#projectView.workspace-hq2 #projectWorkspace .journal-panel{padding:0!important;border:none!important;box-shadow:none!important;background:transparent!important;margin:0!important;display:flex;flex-direction:column;gap:8px}
+#projectView.workspace-hq2 #projectWorkspace .journal-list-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#projectView.workspace-hq2 #projectWorkspace .journal-list-count{display:flex;flex-direction:column;gap:1px;font:400 14px/1.4 system-ui,sans-serif;color:var(--journal-ink)}
+#projectView.workspace-hq2 #projectWorkspace .journal-list-count small{font-size:12px;color:var(--journal-muted)}
+#projectView.workspace-hq2 #projectWorkspace .journal-list-actions{display:flex;gap:4px;align-items:center}
+#projectView.workspace-hq2 #projectWorkspace .journal-icon-button{min-width:44px!important;width:44px;min-height:44px!important;height:44px;padding:0!important;display:grid;place-items:center;border:1px solid var(--journal-line)!important;border-radius:50%;background:var(--journal-paper)!important;color:var(--journal-ink)!important;font:400 26px/1 Georgia,serif!important;box-shadow:none!important;position:relative}
+#projectView.workspace-hq2 #projectWorkspace .journal-filter-symbol{display:block;width:18px;height:14px;background:linear-gradient(var(--journal-ink),var(--journal-ink)) center 1px/18px 1.5px no-repeat,linear-gradient(var(--journal-ink),var(--journal-ink)) center 6px/12px 1.5px no-repeat,linear-gradient(var(--journal-ink),var(--journal-ink)) center 11px/6px 1.5px no-repeat}
+#projectView.workspace-hq2 #projectWorkspace .journal-filter-toggle.has-filter::after{content:"";position:absolute;right:6px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--journal-green)}
+#projectView.workspace-hq2 #projectWorkspace .journal-filter-panel{padding:12px;border:1px solid var(--journal-line);background:var(--journal-paper);border-radius:10px}
+#projectView.workspace-hq2 #projectWorkspace .journal-filter-panel[hidden]{display:none!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-filter-panel :is(input,select){font-size:16px!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-page-progress{margin-bottom:4px}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter{padding:0!important;margin:0!important;border:1px solid var(--journal-line)!important;border-radius:11px;background:var(--journal-paper)!important;overflow:hidden}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter-summary{padding:10px 11px;display:grid;grid-template-columns:22px minmax(0,1fr) 44px 12px;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:54px;margin:0!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter-summary::-webkit-details-marker{display:none}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter-number{font:400 12px/1 Georgia,serif;color:var(--journal-muted)}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter-title{font:400 17px/1.22 Georgia,serif!important;color:var(--journal-ink);overflow-wrap:anywhere}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter-context{font:400 11px/1.15 system-ui,sans-serif;color:var(--journal-muted)}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter-stats{display:grid;gap:4px;text-align:center;font:400 11px/1.2 system-ui,sans-serif;color:var(--journal-green)}
+#projectView.workspace-hq2 #projectWorkspace .journal-chevron{width:7px;height:7px;border-right:1.5px solid var(--journal-ink);border-bottom:1.5px solid var(--journal-ink);transform:rotate(45deg);margin-top:-3px}
+#projectView.workspace-hq2 #projectWorkspace .journal-chapter[open] .journal-chevron{transform:rotate(225deg);margin-top:3px}
+#projectView.workspace-hq2 #projectWorkspace :is(.journal-task-list,.journal-record-list){list-style:none;padding:0 10px!important;margin:0!important;display:block!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-row{display:flex!important;align-items:center;gap:5px;min-width:0;padding:5px 0!important;margin:0!important;border:0!important;border-top:1px solid var(--journal-track)!important;background:none!important;border-radius:0!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-row-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+#projectView.workspace-hq2 #projectWorkspace .journal-row .workspace-row-title{display:block;width:100%;text-align:left;font:400 14px/1.42 system-ui,sans-serif!important;color:var(--journal-green)!important;border:none!important;background:transparent!important;box-shadow:none!important;padding:6px 0!important;margin:0!important;min-height:38px;white-space:normal;overflow-wrap:anywhere}
+#projectView.workspace-hq2 #projectWorkspace .journal-row.is-complete .workspace-row-title{color:#53634D!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-row-meta{display:block;color:var(--journal-muted);font:400 11px/1.4 system-ui,sans-serif;margin:0 0 4px}
+#projectView.workspace-hq2 #projectWorkspace .journal-check{flex:0 0 44px;display:grid;place-items:center;width:44px;min-height:44px!important;height:44px;padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--journal-green)!important;align-self:flex-start}
+#projectView.workspace-hq2 #projectWorkspace .journal-check-circle{width:23px;height:23px;border:1.5px solid #817569;display:grid;place-items:center;border-radius:50%;font:600 16px/1 system-ui,sans-serif;color:var(--journal-green)}
+#projectView.workspace-hq2 #projectWorkspace .is-complete .journal-check-circle{border-color:var(--journal-sage);background:#DFE5D8}
+#projectView.workspace-hq2 #projectWorkspace .journal-check.just-completed .journal-check-circle{animation:journal-tick .22s ease-out}
+@keyframes journal-tick{0%{transform:scale(.75)}65%{transform:scale(1.15)}100%{transform:scale(1)}}
+#projectView.workspace-hq2 #projectWorkspace .journal-check:disabled{opacity:.65;cursor:wait}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-section{background:var(--journal-paper);border:1px solid var(--journal-line);border-radius:11px;padding:12px 2px 4px;margin:0}
+#projectView.workspace-hq2 #projectWorkspace :is(.journal-record-heading,.journal-record-subheading){margin:1px 11px 7px;font:400 19px/1.25 Georgia,serif!important;color:var(--journal-ink)!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-subheading{font-size:16px!important;margin-top:8px}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-list .journal-row{padding:7px 3px!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-price{flex:none;color:var(--journal-green);font:400 13px/1.2 system-ui,sans-serif;text-align:right}
+#projectView.workspace-hq2 #projectWorkspace .journal-price.is-unpriced{font-size:11px;color:var(--journal-muted);background:#EFE5D7;border-radius:5px;padding:5px}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-status{font:400 11px/1.4 system-ui,sans-serif;color:var(--journal-ink);display:block;margin:0 0 4px}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-status.is-recorded{color:var(--journal-green)}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-field{margin:3px 0 7px}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-field small{color:var(--journal-muted);font:400 11px/1.3 system-ui,sans-serif}
+#projectView.workspace-hq2 #projectWorkspace .journal-record-field p{font:400 13px/1.55 system-ui,sans-serif;color:#51453C;white-space:pre-wrap;margin:2px 0 0}
+#projectView.workspace-hq2 #projectWorkspace .journal-notes-row .workspace-row-title{font:400 20px/1.25 Georgia,serif!important;color:var(--journal-ink)!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-area-management{font-size:12px;color:var(--journal-muted);padding:9px 0}
+#projectView.workspace-hq2 #projectWorkspace .journal-area-management summary{cursor:pointer;color:var(--journal-ink)}
+#projectView.workspace-hq2 #projectWorkspace .journal-empty{font:400 13px/1.5 system-ui,sans-serif;color:var(--journal-muted);padding:10px 0}
+#projectView.workspace-hq2 #projectWorkspace .journal-feedback{position:fixed;z-index:25;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),560px);display:flex;align-items:center;gap:8px;background:var(--journal-green);color:var(--journal-paper);border:1px solid var(--journal-sage);border-radius:11px;padding:5px 12px;font:400 13px/1.35 system-ui,sans-serif;box-shadow:0 3px 12px #51453c25}
+#projectView.workspace-hq2 #projectWorkspace .journal-feedback span{flex:1}
+#projectView.workspace-hq2 #projectWorkspace .journal-feedback.is-error{background:var(--journal-ink)}
+#projectView.workspace-hq2 #projectWorkspace .journal-feedback button{background:transparent!important;color:var(--journal-paper)!important;border:none!important;padding:6px!important;min-height:44px;min-width:44px;box-shadow:none!important;text-decoration:underline}
+#projectView.workspace-hq2 #projectWorkspace .journal-feedback .journal-dismiss{text-decoration:none;font-size:20px}
+@media(min-width:700px){#projectView.workspace-hq2 #projectWorkspace .journal-intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}#projectView.workspace-hq2 #projectWorkspace .journal-photo{grid-column:2;grid-row:1/span 2;height:190px}#projectView.workspace-hq2 #projectWorkspace .journal-overall{align-self:end;padding-bottom:8px}#projectView.workspace-hq2 #projectWorkspace .hq2-project-card{min-height:122px}}
+@media(prefers-reduced-motion:reduce){#projectView.workspace-hq2 #projectWorkspace .journal-check-circle{animation:none!important}}
+#projectView.workspace-hq2 #projectWorkspace .journal-purchase-preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#projectView.workspace-hq2 #projectWorkspace .journal-feedback button:disabled{opacity:.5}

@@ -14,7 +14,7 @@ export function defaultCards(project,scope='all'){
     card('shopping','To purchase','shopping','cost'),card('landscaping','Landscaping','tasks','ring','name:Landscaping'),
     card('design','Design','decisions','next','name:Design'),card('cleanup','Clean up','tasks','bars','name:Clean up'),
     card('tasks','All tasks & milestones','tasks','ring'),card('measurements','Measurements','measurements','next'),
-    card('inventory','Inventory','inventory','count'),card('library','Source library','library','count')
+    card('inventory','Inventory','inventory','count'),card('library','Source library','library','count'),card('notes','Notes','notes','count')
   ];
   return [...defaultCards(project,'command'),card('library','Source library','library','count'),card('inventory','Inventory','inventory','bars')];
 }

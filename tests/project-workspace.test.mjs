@@ -187,7 +187,23 @@ test('additive SQL preserves records, prevents cross-owner access and schedules 
     assert.equal((await sql('select scheduled_date::text from public.test_tasks where id=$1',[plannerId]))[0].scheduled_date,'2026-12-14');
     assert.equal((await sql('select count(*)::int as n from public.test_tasks'))[0].n,4);
 
+    await db.exec('reset role');
+    await migration('migrations/20261229_hq25_project_completion.sql');
+    await role(ownerA);
+    const beforeCompletion=await snapshot();
+    const setCompletion=(key,done,expected)=>sql("select public.hq_project_set_completion('Garden',$1,$2,$3) as completed",[key,done,expected]);
+    assert.equal((await setCompletion(old,true,false))[0].completed,true);
+    assert.equal((await snapshot()).tasks.find(row=>row.key===old).completed,true);
+    const linked=(await snapshot()).tasks.find(row=>row.key===old).planner_id;
+    assert.equal((await sql('select completed from public.test_tasks where id=$1',[linked]))[0].completed,true);
+    assert.equal((await sql('select completed from public.hq_project_milestones where id=$1',[milestone]))[0].completed,true);
+    await assert.rejects(setCompletion(old,false,false),/changed elsewhere/);
+    assert.equal((await setCompletion(old,false,true))[0].completed,false);
+    assert.equal((await setCompletion(task,true,false))[0].completed,true);
+    assert.equal((await setCompletion(task,false,true))[0].completed,false);
+    assert.deepEqual(await snapshot(),beforeCompletion);
     await role(ownerB);
+    await assert.rejects(setCompletion(old,true,false),/Task changed or was removed/);
     assert.deepEqual((await snapshot()).tasks,[]);
     assert.deepEqual((await snapshot()).shopping,[]);
     await assert.rejects(save(null,{...values,dependencies:[task]}),/Choose a phase/);
@@ -211,4 +227,5 @@ test('additive SQL preserves records, prevents cross-owner access and schedules 
     await db.exec('reset role;set role anon');
     await assert.rejects(sql('select * from public.hq_fresh_start_archive'),/permission denied/);
     await assert.rejects(sql("select public.hq_project_workspace('Garden')"),/permission denied/);
+    await assert.rejects(setCompletion(old,true,false),/permission denied/);
 });

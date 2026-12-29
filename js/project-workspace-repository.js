@@ -36,6 +36,11 @@ export function createWorkspaceRepository(client, projects, money) {
     task:(project,key,values,request) => result(client.rpc('hq_project_save_task',{
       p_project:project,p_key:key,p_values:values,p_request:request
     })),
+    async completeTask(project,key,completed,expected) {
+      const confirmed=await result(client.rpc('hq_project_set_completion',{p_project:project,p_key:key,p_completed:completed,p_expected:expected}));
+      if(confirmed!==completed)throw Error('Could not confirm task completion. Reload and try again.');
+      return confirmed;
+    },
     shopping:(project,row,values) => money.save('purchases',row.id,row.version??null,{...values,project}),
     record(project,kind,row,values) {
       const table = client.from('hq_project_records');

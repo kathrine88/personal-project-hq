@@ -16,13 +16,14 @@ const root=path.resolve(__dirname,'..');
     const types={'.js':'application/javascript','.html':'text/html','.css':'text/css','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml'};
     try{return r.fulfill({contentType:types[path.extname(file)],body:fs.readFileSync(file)});}catch{return r.abort();}
   });
+  await page.clock.install({time:new Date('2026-12-28T09:00:00Z')});
   await page.goto('http://project.test/index.html#project/Garden');
   await page.locator('#projectView').waitFor();
   assert.ok(await page.locator('#projectView').evaluate(e=>e.classList.contains('workspace-hq2')));
   assert.equal(await page.locator('#projectView .project-feature').isVisible(),false,'modern routes never flash the old project hero');
   const host=page.locator('#projectWorkspace'),grid=host.getByRole('navigation',{name:'Project dashboard cards'});
   await grid.waitFor();
-  assert.equal(await grid.locator('a').count(),8);
+  assert.equal(await grid.locator('a').count(),9);
   assert.match(await grid.getByRole('link',{name:/^To purchase/}).innerText(),/£136.00/);
   for(const width of [320,390,430,768]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
   await page.setViewportSize({width:390,height:844});
@@ -53,6 +54,71 @@ const root=path.resolve(__dirname,'..');
   await page.getByRole('link',{name:'Command station Open project'}).click();
   await grid.waitFor();assert.equal(await grid.locator('a').count(),5);
   assert.match(await grid.getByRole('link',{name:/^To purchase/}).innerText(),/£22.00/);
+  assert.match(await grid.getByRole('link',{name:/^To do/}).innerText(),/0 of 110 complete/);
+  assert.match(await grid.getByRole('link',{name:/^To purchase/}).innerText(),/18 remaining · 17 unpriced/);
+  assert.match(await grid.getByRole('link',{name:/^Measurements/}).innerText(),/9/);
+  assert.match(await grid.getByRole('link',{name:/^Design studio/}).innerText(),/3 of 10 complete/);
+  assert.match(await grid.getByRole('link',{name:/^Project notebook/}).innerText(),/2/);
+  for(const width of [320,390,430,768]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:path.join(require('node:os').tmpdir(),'hq25-dashboard.png'),fullPage:true});
+  await host.getByRole('button',{name:'Next little step: Book a skip bag'}).click();
+  await host.getByRole('heading',{name:'Things to do'}).waitFor();
+  assert.equal(await host.locator('.journal-chapter').count(),10);
+  assert.equal(await host.locator('.journal-chapter[open]').count(),1);
+  assert.equal(await host.locator('[data-completion-key]').count(),110);
+  assert.equal(await host.locator('#journal-filters').isVisible(),false);
+  for(const width of [320,390,430,768]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:path.join(require('node:os').tmpdir(),'hq25-tasks.png'),fullPage:true});
+  const mark=host.getByRole('checkbox',{name:'Complete: Book a skip bag'});
+  assert.equal(await mark.evaluate(e=>e.getBoundingClientRect().width>=44&&e.getBoundingClientRect().height>=44),true);
+  await mark.tap();
+  await host.getByRole('checkbox',{name:'Mark incomplete: Book a skip bag'}).waitFor();
+  await host.getByText('Task complete.',{exact:true}).waitFor();
+  assert.match(await host.locator('.journal-list-count').innerText(),/1 of 110 complete/);
+  await host.getByRole('button',{name:'Undo',exact:true}).click();
+  await host.getByText('Task reopened.',{exact:true}).waitFor();
+  assert.match(await host.locator('.journal-list-count').innerText(),/0 of 110 complete/);
+  await page.evaluate(()=>localStorage.setItem('qa-fail-completion','true'));
+  await mark.tap();
+  await host.getByText('Task save could not be confirmed. The list now shows the saved state.',{exact:true}).waitFor();
+  assert.match(await host.locator('.journal-list-count').innerText(),/0 of 110 complete/);
+  await page.evaluate(()=>localStorage.removeItem('qa-fail-completion'));
+  await mark.tap();await host.getByText('Task complete.',{exact:true}).waitFor();
+  const taskURL=page.url();
+  await page.evaluate(()=>location.hash='#week');
+  await page.waitForFunction(()=>document.querySelector('[data-item-key="task:21"]')?.classList.contains('done'));
+  await page.goto(taskURL);await host.getByRole('checkbox',{name:'Mark incomplete: Book a skip bag'}).waitFor();
+  await page.reload();await host.getByRole('checkbox',{name:'Mark incomplete: Book a skip bag'}).waitFor();
+  assert.match(await host.locator('.journal-list-count').innerText(),/1 of 110 complete/);
+  await host.getByRole('button',{name:'Book a skip bag',exact:true}).click();
+  await dialog.getByRole('textbox',{name:'Name',exact:true}).fill('Book a skip bag (edited)');
+  await dialog.getByRole('button',{name:'Save',exact:true}).click();await dialog.waitFor({state:'hidden'});
+  await host.getByRole('button',{name:'Book a skip bag (edited)',exact:true}).waitFor();
+  assert.equal(await host.getByRole('checkbox',{name:'Mark incomplete: Book a skip bag (edited)'}).isEnabled(),true);
+  await host.getByRole('checkbox',{name:'Mark incomplete: Book a skip bag (edited)'}).tap();
+  await host.getByText('Task reopened.',{exact:true}).waitFor();
+  await host.getByRole('button',{name:'Filter tasks'}).click();
+  await host.getByLabel('Location or category tag').fill('cleaning cupboard');
+  await host.getByLabel('Location or category tag').press('Tab');
+  await page.waitForFunction(()=>document.querySelectorAll('.journal-chapter').length===1);
+  assert.equal(await host.locator('[data-completion-key]').count(),20);
+  await host.getByRole('button',{name:'Reset filters'}).click();
+  assert.equal(await host.locator('[data-completion-key]').count(),110);
+  await host.getByLabel('Under 30 minutes').check();
+  assert.equal(await host.locator('[data-completion-key]').count(),1);
+  await host.getByRole('button',{name:'Reset filters'}).click();
+  await host.getByRole('link',{name:'Back to Command station'}).click();await grid.waitFor();
+  for(const [card,heading,rows] of [['To purchase','To purchase',18],['Measurements','Measurements',9],['Design studio','Design studio',10],['Project notebook','Project notebook',2]]){
+    await grid.getByRole('link',{name:new RegExp('^'+card)}).click();
+    await host.getByRole('heading',{name:heading,exact:true}).waitFor();
+    assert.equal(await host.locator('.journal-record-list .journal-row').count(),rows);
+    if(card==='To purchase'){await host.getByRole('button',{name:'Record purchase: Storage baskets'}).click();await dialog.getByLabel('Estimated price (£, blank if unknown)').waitFor();assert.equal(await dialog.getByLabel('Estimated price (£, blank if unknown)').inputValue(),'22.00');await dialog.getByRole('button',{name:'Cancel'}).click();}
+    if(card==='Project notebook'){await host.getByRole('button',{name:'Saved note 1',exact:true}).click();assert.equal(await dialog.getByLabel('Note',{exact:true}).inputValue(),'A journal entry about our project.');await dialog.getByRole('button',{name:'Cancel'}).click();}
+    await page.screenshot({path:path.join(require('node:os').tmpdir(),'hq25-'+card.replace(/ /g,'-')+'.png'),fullPage:true});
+    await host.getByRole('link',{name:'Back to Command station'}).click();await grid.waitFor();
+  }
   await host.getByRole('link',{name:'All projects',exact:true}).click();
   await page.getByRole('button',{name:'+ New project'}).click();
   await dialog.getByRole('textbox',{name:'Project name'}).fill('QA project');
@@ -69,6 +135,6 @@ const root=path.resolve(__dirname,'..');
   await host.getByRole('link',{name:'Back to QA project'}).click();await grid.waitFor();
   assert.match(await grid.getByRole('link',{name:/^To do/}).innerText(),/0 of 1 complete/);
   assert.deepEqual(errors,[]);
-  console.log('PASS HQ project dashboard: independent pages, scoped stats, persisted card customisation, Command station, new project and scheduled task.');
+  console.log('PASS project journal: 110 tasks in ten chapters, scoped live stats, touch completion, undo, failed save recovery, Planner sync, persistence, filtering, editing, customisation, and all five pages.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

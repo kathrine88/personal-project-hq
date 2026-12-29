@@ -1,7 +1,8 @@
 import { WORKSPACE_TABS, TASK_STATES, SHOP_STATES, WEATHER, activeItem, workspaceRows,
   workspaceProgress, filterWorkspaceRows, remainingShopping } from './project-workspace-core.js';
+import { journalTaskGroups, journalCardTitle, JOURNAL_PAGE_TITLES, journalPhoto } from './project-journal-core.js?v=hq25';
 import { gbp, newMoneyId, parsePounds, poundsInput, safeSource } from './money-core.js?v=phase2';
-import { defaultCards, cleanDashboardCards, DASHBOARD_KINDS, METRICS, scopePhase, cardPhase, cardStats, scopedRows, systemCard } from './project-dashboard-core.js';
+import { defaultCards, cleanDashboardCards, DASHBOARD_KINDS, METRICS, scopePhase, cardPhase, cardStats, scopedRows, systemCard } from './project-dashboard-core.js?v=hq25';
 import { projectDashboardRoute, projectCardRoute } from './project-core.js';
 import { libraryRoute } from './source-core.js?v=20261026-uploads';
 
@@ -70,7 +71,8 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   let project = '', data = null, epoch = 0, loading = false, failure = '', busy = false;
   let tab = 'tasks', filters = initialFilters(), target = '', modal;
   let scope='all', cardId='', layout=null, layoutError='', activeCard=null, scopedPhase=null;
-  let pendingFocus=null;
+  let pendingFocus=null, filterOpen=false, completionNotice=null, completionError='', completingKey='', animateKey='';
+  let groupInitialised=false;
   const cards=()=>layout||defaultCards(project,scope);
   const title=()=>scope==='command'?'Command station':scope!=='all'?((data&&scopePhase(data,scope)?.name)||'Your project'):project==='Christmas Planning'?'Christmas':project;
   const dashboardHref=()=>projectDashboardRoute(project,scope);
@@ -81,7 +83,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     activeCard=cardId?(cards().find(c=>c.id===cardId)||systemCard(cardId)):null;
     scopedPhase=activeCard?cardPhase(data,scope,activeCard):scopePhase(data,scope);
     tab=activeCard?.kind||'tasks';
-    filters=initialFilters();
+    filters=initialFilters();filterOpen=false;groupInitialised=false;expanded.clear();completionNotice=null;completionError='';
     if(scopedPhase?.id){filters.phase=scopedPhase.id;if(scopedPhase.archived)filters.status='archived';}
     if(pendingFocus){filters.status='all';filters.phase=pendingFocus.phase||'none';target=pendingFocus.item;expanded.add(tab+':'+filters.phase);pendingFocus=null;}
   }
@@ -90,7 +92,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   const focusItem = () => {
     if (!target) return;
     const node = [...host.querySelectorAll('[data-workspace-item]')].find(row=>row.dataset.workspaceItem===target);
-    node?.querySelector('button')?.focus();
+    if(node){node.closest('details')?.setAttribute('open','');(node.querySelector('.workspace-row-title')||node.querySelector('button'))?.focus();}
     target = '';
   };
 
@@ -132,8 +134,54 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       if (token!==epoch) return;
       changed?.();
       if (refreshPlanner) void Promise.resolve(onSaved()).catch(()=>{});
-      await load(true);
+      busy=false;await load(true);
     } finally { if (token===epoch) busy=false; }
+  }
+
+  async function toggleCompletion(row,completed=!row.completed){
+    if(busy||loading||failure||!data||!isSignedIn())return;
+    const token=epoch,savedProject=project,key=row.key,expected=!!row.completed;
+    const current=data.tasks.find(t=>t.key===key);
+    if(!current||!!current.completed!==expected)return;
+    const y=window.scrollY,focused=document.activeElement?.dataset.completionKey===key;
+    const apply=value=>{data={...data,tasks:data.tasks.map(t=>t.key===key?{...t,completed:value}:t)};};
+    busy=true;completingKey=key;completionError='';completionNotice=null;
+    apply(completed);animateKey=completed?key:'';render();window.scrollTo(0,y);
+    try{
+      await repository.completeTask(savedProject,key,completed,expected);
+      if(token!==epoch){void Promise.resolve(onSaved()).catch(()=>{});return;}
+      completionNotice={key,title:row.title,before:expected,after:completed};
+    }catch(error){
+      if(token!==epoch)return;
+      apply(expected);completionError=(error.message||'Could not save your task.')+' Checking the saved state…';
+    }finally{
+      if(token===epoch){
+        animateKey='';
+        await load(true);
+        if(token!==epoch)return;
+        completingKey='';busy=false;
+        if(completionError) {
+          completionError=failure?'Could not confirm the saved state. Reload the project before making more changes.':'Task save could not be confirmed. The list now shows the saved state.';
+        }
+        render();window.scrollTo(0,y);
+        if(focused) [...host.querySelectorAll('[data-completion-key]')].find(b=>b.dataset.completionKey===key)?.focus({preventScroll:true});
+        if(!failure)void Promise.resolve(onSaved()).catch(()=>{});
+      }
+    }
+  }
+  function completionFeedback(parent){
+    if(!completionNotice&&!completionError&&!completingKey)return;
+    const bar=el('div',null,'journal-feedback');bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');
+    if(completionError){bar.classList.add('is-error');bar.append(el('span',completionError));}
+    else if(completingKey)bar.append(el('span','Saving your change…'));
+    else{
+      const notice=completionNotice;
+      bar.append(el('span',notice.after?'Task complete.':'Task reopened.'));
+      const undo=button('Undo',()=>{const current=data?.tasks.find(t=>t.key===notice.key);if(current&&!!current.completed===notice.after)void toggleCompletion(current,notice.before);else{completionNotice=null;render();}},'journal-undo');undo.disabled=busy||!!failure;
+      bar.append(undo,button('×',()=>{completionNotice=null;render();},'journal-dismiss'));
+      bar.lastChild.setAttribute('aria-label','Dismiss completion message');
+    }
+    parent.append(bar);
   }
 
   function showTab(next, phase = '', item = '') {
@@ -351,7 +399,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   }
 
   function updateFilter(name,value) {
-    filters[name]=value;
+    filters[name]=value;groupInitialised=false;expanded.clear();
     if (name==='status') filters.phase=scopedPhase?.id||'';
     render();
     host.querySelector('[name="filter-'+name+'"]')?.focus({preventScroll:true});
@@ -379,7 +427,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     if (kind!=='shopping') {
       const tag=field(group,'filter-tag','Location or category tag',filters.tag);
       tag.type='search';
-      tag.addEventListener('change',()=>{filters.tag=tag.value.trim();render();});
+      tag.addEventListener('change',()=>updateFilter('tag',tag.value.trim()));
     }
     parent.append(group);
   }
@@ -395,24 +443,49 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   }
 
   function rowView(kind,row) {
-    const item=el('li',null,'workspace-row');
+    const item=el('li',null,'workspace-row journal-row journal-'+kind+'-row');
     item.dataset.workspaceItem=row.key || row.id;
+    item.classList.toggle('is-complete',!!row.completed);
+    const copy=el('div',null,'journal-row-copy');
     const main=button(row.title,()=>recordEditor(kind,row),'workspace-row-title');
-    const label=[...rowText(kind,row),row.optional?'Optional':''].filter(Boolean).join(' · ');
-    item.append(main,el('small',label));
-    if (row.blockers?.length && !row.completed) item.append(el('p','Waiting for '+row.blockers.join(', ')));
-    if (kind==='shopping') {
+    copy.append(main);
+    if(kind==='tasks'){
+      const check=button('',()=>void toggleCompletion(row),'journal-check');
+      check.setAttribute('role','checkbox');check.setAttribute('aria-checked',String(!!row.completed));
+      check.setAttribute('aria-label',(row.completed?'Mark incomplete: ':'Complete: ')+row.title);
+      check.dataset.completionKey=row.key;check.disabled=busy||!!failure;
+      if(animateKey===row.key)check.classList.add('just-completed');
+      check.append(el('span',row.completed?'✓':'','journal-check-circle'));
+      item.append(check,copy);
+      const label=[!['ready','completed'].includes(row.status)?TASK_STATES[row.status]:'',row.minutes?row.minutes+' min':'',row.weather&&row.weather!=='any'?WEATHER[row.weather]:'',row.scheduled_date?'Planner '+row.scheduled_date:'',row.optional?'Optional':''].filter(Boolean).join(' · ');
+      if(label)copy.append(el('small',label,'journal-row-meta'));
+      if(row.blockers?.length&&!row.completed)copy.append(el('p','Waiting for '+row.blockers.join(', '),'journal-row-meta'));
+      return item;
+    }
+    item.append(copy);
+    if(kind==='shopping'){
+      const check=button('',()=>recordEditor('shopping',row),'journal-check journal-purchase-check');
+      check.setAttribute('aria-label',(row.completed?'Edit purchase: ':'Record purchase: ')+row.title);
+      check.append(el('span',row.completed?'✓':'','journal-check-circle'));item.prepend(check);
+      const price=row.status==='purchased'?gbp(row.actual_pence):row.status==='owned'?'Already owned':row.estimated_pence==null?'Unpriced':gbp(row.estimated_pence);
+      const priceEl=el('span',price,'journal-price');if(row.estimated_pence==null&&row.status==='planned')priceEl.classList.add('is-unpriced');
+      const meta=[row.status==='planned'?'':SHOP_STATES[row.status],row.priority?row.priority[0].toUpperCase()+row.priority.slice(1)+' priority':'',row.optional?'Optional':''].filter(Boolean).join(' · ');
+      if(meta)copy.append(el('small',meta,'journal-row-meta'));
+      item.append(priceEl);
       const stock=data.records.filter(record=>record.kind==='inventory' && record.purchase_id===row.id);
-      if (stock.length) item.append(el('p','Linked inventory: '+stock.map(record=>record.title).join(', ')));
+      if(stock.length)copy.append(el('small','Linked inventory: '+stock.map(r=>r.title).join(', '),'journal-row-meta'));
+      return item;
     }
-    if (kind==='inventory' && row.purchase_id) {
-      const purchase=data.shopping.find(p=>p.id===row.purchase_id);
-      if (purchase) item.append(el('p','Shopping requirement: '+purchase.item));
-    }
-    if (RECORD_FIELDS[kind]) {
-      for (const [key,label] of RECORD_FIELDS[kind]) {
-        if (key!=='review' && row.details[key]) item.append(el('p',label+': '+row.details[key]));
-      }
+    const label=[...((['measurements','decisions','inventory'].includes(kind)&&['pending','complete'].includes(row.status))?(row.tags||[]):rowText(kind,row)),row.optional?'Optional':''].filter(Boolean).join(' · ');
+    if(label&&(kind!=='notes'||!row.informational))copy.append(el('small',label,'journal-record-status'+(row.completed?' is-recorded':'')));
+    else if(row.tags?.length)copy.append(el('small',row.tags.join(' · '),'journal-row-meta'));
+    if(kind==='inventory'&&row.purchase_id){const purchase=data.shopping.find(p=>p.id===row.purchase_id);if(purchase)copy.append(el('p','Shopping requirement: '+purchase.item));}
+    for(const [key,label] of RECORD_FIELDS[kind]||[]){
+      if(key==='review'||!row.details?.[key])continue;
+      const section=el('div',null,'journal-record-field');
+      if(kind!=='notes')section.append(el('small',label));
+      section.append(el('p',String(row.details[key])));
+      copy.append(section);
     }
     return item;
   }
@@ -432,21 +505,24 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       const items=rows[kind].filter(row=>!archivedPhases.has(row.phase_id) && activeItem(row) && include(row));
       if (!items.length) continue;
       count+=items.length;
-      parent.append(el('h3',label+' · '+items.length));
-      const list=el('ul',null,'workspace-list');
+      const section=dashboardRepository?el('section',null,'journal-record-section'):parent;
+      section.append(el('h3',label+' · '+items.length,dashboardRepository?'journal-record-subheading':''));
+      const list=el('ul',null,dashboardRepository?'workspace-list journal-record-list':'workspace-list');
       for (const row of items) {
-        const item=el('li',null,'workspace-row');
-        item.append(button(row.title,()=>showTab(kind,row.phase_id,row.key || row.id),'workspace-row-title'));
-        if (row.blockers?.length) item.append(el('small','Waiting for '+row.blockers.join(', ')));
+        const item=el('li',null,dashboardRepository?'workspace-row journal-row':'workspace-row');
+        const copy=dashboardRepository?el('div',null,'journal-row-copy'):item;
+        if(dashboardRepository)item.append(copy);
+        copy.append(button(row.title,()=>showTab(kind,row.phase_id,row.key || row.id),'workspace-row-title'));
+        if (row.blockers?.length) copy.append(el('small','Waiting for '+row.blockers.join(', '),'journal-row-meta'));
         list.append(item);
       }
-      parent.append(list);
+      section.append(list);if(dashboardRepository)parent.append(section);
     }
     if (!count) parent.append(el('p','No required items outstanding.'));
   }
 
   function heading(name,subtext){
-    const head=el('header',null,'hq2-project-hero');
+    const head=el('header',null,'hq2-project-hero journal-heading');
     head.append(el('h1',name));
     if(subtext)head.append(el('p',subtext));
     return head;
@@ -461,16 +537,17 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       const ring=el('div',null,'hq2-project-ring');ring.style.setProperty('--progress',(p.percent||0)+'%');
       ring.append(el('span',p.percent===null?'—':p.percent+'%'));
       ring.setAttribute('role','img');ring.setAttribute('aria-label',p.percent===null?'No required items':p.percent+' percent complete');
-      parent.append(ring,el('p',p.total?p.completed+' of '+p.total+' complete':'Not started','hq2-card-caption'));
+      const pair=el('div',null,'journal-ring-pair');pair.append(ring,el('p',p.total?p.completed+' of '+p.total+' complete'+(c.kind==='tasks'?' · '+p.outstanding+' left':''):'Not started','hq2-card-caption'));parent.append(pair);
     }else if(metric==='bars'){
       parent.append(el('strong',p.percent===null?'—':p.percent+'%','hq2-card-number'));
       const meter=el('progress');meter.max=100;meter.value=p.percent||0;meter.setAttribute('aria-label','Completion');
       parent.append(meter,el('p',p.total?p.completed+' of '+p.total+' complete':'Not started','hq2-card-caption'));
     }else if(metric==='cost'){
       parent.append(el('strong',gbp(p.estimated),'hq2-card-number'),el('p',p.planned+' remaining · '+p.unpriced+' unpriced','hq2-card-caption'));
-      if(p.next)parent.append(el('p','♡ '+p.next,'hq2-card-next'));
+      if(p.next){const preview=el('p','♡ '+p.next,'hq2-card-next journal-purchase-preview');preview.title=p.next;parent.append(preview);}
     }else if(metric==='next'){
-      parent.append(el('p',p.next?'♡ '+p.next:p.total&&p.outstanding===0?'All complete':'Nothing planned yet','hq2-card-next'),el('p',p.outstanding+' outstanding','hq2-card-caption'));
+      if(c.kind==='measurements'){parent.append(el('strong',String(p.outstanding),'hq2-card-number'),el('p','Outstanding to measure','hq2-card-caption'));if(p.next)parent.append(el('p','♡ '+p.next,'hq2-card-next'));}
+      else parent.append(el('p',p.next?'♡ '+p.next:p.total&&p.outstanding===0?'All complete':'Nothing planned yet','hq2-card-next'),el('p',p.outstanding+' outstanding','hq2-card-caption'));
     }else{
       parent.append(el('strong',String(p.count),'hq2-card-number'),el('p',c.kind==='notes'?'Saved notes':p.outstanding+' outstanding','hq2-card-caption'));
     }
@@ -493,7 +570,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
         list.replaceChildren();
         draft.forEach((c,i)=>{
           const row=el('fieldset',null,'hq2-card-edit');row.append(el('legend','Card '+(i+1)));
-          field(row,'title','Card title',c.title).maxLength=70;
+          field(row,'title','Card title',journalCardTitle(c)).maxLength=70;
           const kinds=DASHBOARD_KINDS.filter(([k])=>scope==='all'||k!=='library');
           const kind=field(row,'kind','Linked page',c.kind,'select',kinds);
           const options=[['','All areas'],...data.phases.filter(p=>!p.archived).map(p=>[p.id,p.name])];
@@ -535,23 +612,44 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   }
   function renderDashboard(rows,archivedPhases){
     const isScoped=scope!=='all',phase=scopePhase(data,scope);
-    const back=link('All projects','#projects');host.append(back);
+    const back=link('All projects','#projects','hq2-project-back journal-breadcrumb');host.append(back);
     const all=cardStats(data,scope,{kind:'tasks',phase:''});
-    host.append(heading(title(),all.total?all.completed+' of '+all.total+' tasks complete':'Not started'));
+    const [photo,subtitle,alt]=journalPhoto(project,title());
+    const intro=el('section',null,'journal-intro');
+    const header=heading(title(),subtitle);intro.append(header);
+    const image=el('img',null,'journal-photo');image.src='./images/'+photo;image.alt=alt;image.width=800;image.height=600;image.decoding='async';intro.append(image);
+    const overallProgress=el('div',null,'journal-overall');
+    const line=el('div',null,'journal-overall-label');line.append(el('span','Project progress'),el('span',all.total?all.completed+' of '+all.total+' tasks complete':'Not started'));overallProgress.append(line);
+    const meter=el('progress');meter.max=100;meter.value=all.percent||0;meter.setAttribute('aria-label','Overall project progress');overallProgress.append(meter);intro.append(overallProgress);
+    host.append(intro);
     if(isScoped&&(!phase||phase.archived)){
       const panel=el('section',null,'workspace-panel');areaMissing(panel,phase,scope==='command'?'Command station':'');host.append(panel);return;
     }
+    const taskRows=scopedRows(data,scope,{kind:'tasks',phase:''});
+    const orderedGroups=journalTaskGroups(taskRows,isScoped?[phase]:[...data.phases.filter(p=>!p.archived),{id:null,name:'No phase'}],{scoped:isScoped});
+    const next=orderedGroups.flatMap(g=>g.rows).find(r=>r.status==='ready'&&activeItem(r)&&!r.completed);
+    const little=el('section',null,'journal-next');
+    const littleCopy=el('div',null,'journal-next-copy');
+    littleCopy.append(el('p','♡ Next little step','journal-next-label'));
+    if(next){
+      const nextButton=button(next.title,()=>showTab('tasks',next.phase_id,next.key),'journal-next-task');
+      nextButton.setAttribute('aria-label','Next little step: '+next.title);
+      littleCopy.append(nextButton);
+      little.append(littleCopy,link('View tasks',cardHref('system-tasks'),'journal-next-link'));
+    }else{littleCopy.append(el('p',all.total&&all.outstanding===0?'All your required tasks are complete.':all.outstanding?'No tasks ready to start yet.':'Add your first little task.','journal-next-task'));little.append(littleCopy);}
+    host.append(little);
     const tools=el('div',null,'hq2-dashboard-tools');
-    const customise=button('Customise cards',editLayout);
+    const customise=button('Customise cards',editLayout,'journal-text-control');
     customise.disabled=!!layoutError;tools.append(customise);
-    if(!isScoped)tools.append(button('+ Add area',()=>phaseEditor()));
+    if(!isScoped)tools.append(button('+ Add area',()=>phaseEditor(),'journal-text-control'));
     host.append(tools);
     if(layoutError)host.append(el('p',layoutError,'editor-hint'));
     if(data.archived)host.append(el('p','Archived project','editor-hint'));
     const grid=el('nav',null,'hq2-project-grid');grid.setAttribute('aria-label','Project dashboard cards');
     for(const c of cards()){
       const a=link('',c.kind==='library'?libraryRoute(project):cardHref(c.id),'hq2-project-card');
-      a.append(el('h2',c.title));stat(a,c,cardStats(data,scope,c));grid.append(a);
+      a.dataset.cardKind=c.kind;a.dataset.metric=c.metric;
+      a.append(el('h2',journalCardTitle(c)));stat(a,c,cardStats(data,scope,c));grid.append(a);
     }
     host.append(grid);
     const secondary=el('div',null,'workspace-actions');
@@ -563,8 +661,90 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     }
     host.append(secondary);
   }
+  function renderJournalPage(panel,rows,archivedPhases){
+    panel.classList.add('journal-panel');panel.dataset.journalKind=tab;
+    const matched=filterWorkspaceRows(rows[tab],tab,{...filters,archivedPhases});
+    const shown=data.phases.filter(p=>Boolean(p.archived)===(filters.status==='archived')&&(!filters.phase||filters.phase===p.id));
+    if((!filters.phase||filters.phase==='none')&&filters.status!=='archived')shown.push({id:null,name:'No phase'});
+    const scopedRowsForPage=rows[tab].filter(r=>shown.some(p=>(r.phase_id||null)===(p.id||null)));
+    const top=el('div',null,'journal-list-toolbar');
+    const count=el('div',null,'journal-list-count');
+    const p=workspaceProgress(scopedRowsForPage);
+    if(tab==='tasks')count.append(el('span',p.total?p.completed+' of '+p.total+' complete':'No tasks yet'),el('small',p.outstanding+' remaining'));
+    else if(tab==='shopping'){const r=remainingShopping(scopedRowsForPage);count.append(el('span',gbp(r.estimated)+' estimated'),el('small',r.planned+' remaining · '+r.unpriced+' unpriced'));}
+    else if(tab==='notes')count.append(el('span',scopedRowsForPage.length+' saved '+(scopedRowsForPage.length===1?'note':'notes')));
+    else count.append(el('span',p.outstanding+' outstanding'),el('small',p.completed+' '+(tab==='decisions'?'agreed':tab==='measurements'?'recorded':'complete')));
+    const tools=el('div',null,'journal-list-actions');
+    const filter=button('',()=>{filterOpen=!filterOpen;render();host.querySelector('.journal-filter-toggle')?.focus({preventScroll:true});},'journal-icon-button journal-filter-toggle');
+    filter.setAttribute('aria-label','Filter '+(tab==='tasks'?'tasks':tabs.get(tab).toLowerCase()));filter.setAttribute('aria-expanded',String(filterOpen));filter.setAttribute('aria-controls','journal-filters');filter.append(el('span',null,'journal-filter-symbol'));
+    const filtered=filters.status!=='active'||filters.weather||filters.quick||filters.tag||(!scopedPhase&&filters.phase);
+    if(filtered)filter.classList.add('has-filter');
+    const add=button('+',()=>recordEditor(tab,null,filters.phase==='none'?'':filters.phase),'journal-icon-button journal-add');
+    add.setAttribute('aria-label','+ Add '+KIND_NAMES[tab]);add.title='Add '+KIND_NAMES[tab];
+    tools.append(filter,add);top.append(count,tools);panel.append(top);
+    if(tab==='tasks'){const meter=el('progress');meter.max=100;meter.value=p.percent||0;meter.className='journal-page-progress';meter.setAttribute('aria-label','Task progress');panel.append(meter);}
+    const filterPanel=el('div',null,'journal-filter-panel');filterPanel.id='journal-filters';filterPanel.hidden=!filterOpen;filtersView(filterPanel,tab);
+    filterPanel.append(button('Reset filters',()=>{filters=initialFilters();if(scopedPhase)filters.phase=scopedPhase.id;expanded.clear();groupInitialised=false;render();},'journal-text-control'));panel.append(filterPanel);
+    if(tab==='tasks'){
+      // Scope and filtering are unchanged; only the presentation is grouped.
+      const groups=journalTaskGroups(scopedRowsForPage,shown,{scoped:!!scopedPhase});
+      const matchedKeys=new Set(matched.map(r=>r.key));
+      const visible=groups.filter(g=>g.rows.some(r=>matchedKeys.has(r.key)));
+      const initialGroup=visible.find(g=>g.rows.some(r=>matchedKeys.has(r.key)&&!r.completed))||visible[0];
+      if(!groupInitialised&&initialGroup){expanded.add('journal:'+initialGroup.key);groupInitialised=true;}
+      for(const group of visible){
+        const key='journal:'+group.key,detail=el('details',null,'workspace-phase journal-chapter');
+        detail.dataset.workspacePhase=key;detail.open=expanded.has(key)||group.rows.some(r=>r.key===target);
+        const summary=el('summary',null,'journal-chapter-summary');
+        const no=el('span',String(groups.indexOf(group)+1).padStart(2,'0'),'journal-chapter-number');
+        const text=el('div',null,'journal-chapter-copy');text.append(el('strong',group.name,'journal-chapter-title'));
+        if(group.context)text.append(el('small',group.context,'journal-chapter-context'));
+        const done=group.rows.filter(r=>r.completed).length,total=group.rows.length;
+        const stats=el('div',null,'journal-chapter-stats');stats.append(el('span',done+' / '+total));
+        const progress=el('progress');progress.max=100;progress.value=total?done/total*100:0;progress.setAttribute('aria-label',group.name+' progress');progress.setAttribute('aria-valuetext',done+' of '+total+' complete');stats.append(progress);
+        summary.append(no,text,stats,el('span',null,'journal-chevron'));detail.append(summary);
+        const list=el('ul',null,'workspace-list journal-task-list');list.append(...group.rows.filter(r=>matchedKeys.has(r.key)).map(r=>rowView(tab,r)));detail.append(list);panel.append(detail);
+      }
+      if(!visible.length)panel.append(el('p','No tasks match this view.','journal-empty'));
+      if(!scopedPhase){
+        const areas=el('details',null,'journal-area-management');areas.append(el('summary','Manage project areas'));
+        areas.append(button('+ Add phase',()=>phaseEditor(),'journal-text-control'));
+        for(const phase of shown.filter(p=>p.id)){const section=el('section',null,'journal-area');section.append(el('h3',phase.name));phaseActions(section,phase,data.phases.indexOf(phase));areas.append(section);}
+        panel.append(areas);
+      }
+    }else{
+      // Records retain existing edit/status functionality, presented as a list
+      // rather than a stack of administrative cards. Distinguish saved records.
+      const groups=new Map();
+      for(const r of matched){
+        // For whole-project pages keep each real phase distinct.
+        const phase=shown.find(p=>(p.id||null)===(r.phase_id||null));
+        if(!phase)continue;
+        const key=phase.id||'none';if(!groups.has(key))groups.set(key,{phase,rows:[]});groups.get(key).rows.push(r);
+      }
+      for(const {phase,rows:records} of groups.values()){
+        const section=el('section',null,'journal-record-section');
+        if(!scopedPhase&&phase.id)section.append(el('h2',phase.name,'journal-record-heading'));
+        if(['measurements','decisions','shopping','inventory'].includes(tab)){
+          const pending=records.filter(r=>!r.completed),complete=records.filter(r=>r.completed);
+          for(const [label,listRows] of [[tab==='shopping'?'Still to buy':tab==='measurements'?'To measure':tab==='decisions'?'To decide':'Outstanding',pending],[tab==='shopping'?'Purchased or owned':tab==='measurements'?'Recorded':tab==='decisions'?'Agreed':'Complete',complete]]){
+            if(!listRows.length)continue;section.append(el('h3',label+' · '+listRows.length,'journal-record-subheading'));
+            const list=el('ul',null,'workspace-list journal-record-list');list.append(...listRows.map(r=>rowView(tab,r)));section.append(list);
+          }
+        }else{
+          const list=el('ul',null,'workspace-list journal-record-list');list.append(...records.map(r=>rowView(tab,r)));section.append(list);
+        }
+        panel.append(section);
+      }
+      if(!matched.length)panel.append(el('p','Nothing matches this view yet.','journal-empty'));
+    }
+    completionFeedback(panel);
+    if(target)focusItem();
+  }
+
   function render() {
     for (const detail of host.querySelectorAll('details[data-workspace-phase]')) {
+      if(dashboardRepository&&!groupInitialised)continue;
       if (detail.open) expanded.add(detail.dataset.workspacePhase);
       else expanded.delete(detail.dataset.workspacePhase);
     }
@@ -582,6 +762,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       else if (loading&&!dashboardRepository) host.append(el('p','Loading project tabs…'));
       return;
     }
+    if(failure)host.append(button('Reload project tabs',()=>load(true),'journal-text-control'));
     const rows=workspaceRows(data);
     const archivedPhases=new Set(data.phases.filter(phase=>phase.archived).map(phase=>phase.id));
     const currentRows=kind=>rows[kind].filter(row=>!archivedPhases.has(row.phase_id));
@@ -589,7 +770,12 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     overall.replaceChildren();
     if(dashboardRepository){
       if(!cardId){renderDashboard(rows,archivedPhases);return;}
-      host.append(link('Back to '+title(),dashboardHref()),heading(title()+' / '+(activeCard?.title||'Card')));
+      const breadcrumb=el('nav',null,'journal-breadcrumb');breadcrumb.setAttribute('aria-label','Project breadcrumb');
+      const back=link('Projects','#projects','journal-crumb');const slash=el('span','/');slash.setAttribute('aria-hidden','true');
+      const projectBack=link(title(),dashboardHref(),'journal-crumb');projectBack.setAttribute('aria-label','Back to '+title());
+      breadcrumb.append(back,slash,projectBack);host.append(breadcrumb);
+      const pageTitle=activeCard?.kind==='tasks'&&activeCard.phase?journalCardTitle(activeCard):JOURNAL_PAGE_TITLES[activeCard?.kind]||journalCardTitle(activeCard||{title:'Card'});
+      host.append(heading(pageTitle));
       if(!activeCard){host.append(el('p','This card is no longer on your dashboard.'));return;}
       if(activeCard.kind==='library'){host.append(link('Open source library',libraryRoute(project)));return;}
       const missing=(scope!=='all'||activeCard.phase)&&(!scopedPhase||scopedPhase.archived);
@@ -624,10 +810,11 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     const panel=el('section',null,'workspace-panel');
     host.append(panel);
     if (tab==='outstanding') {
-      panel.append(el('h2','What’s outstanding?'));
+      if(dashboardRepository)panel.classList.add('journal-panel');else panel.append(el('h2','What’s outstanding?'));
       outstanding(panel,scopedPhase?Object.fromEntries(Object.entries(rows).map(([k,r])=>[k,r.filter(x=>x.phase_id===scopedPhase.id)])):rows,archivedPhases);
       return;
     }
+    if(dashboardRepository){renderJournalPage(panel,rows,archivedPhases);return;}
     const top=el('div',null,'workspace-heading');
     top.append(el('h2',tabs.get(tab)),button('+ Add '+KIND_NAMES[tab],()=>recordEditor(tab,null,filters.phase==='none'?'':filters.phase),'primary'));
     if (tab==='tasks'&&!scopedPhase) top.append(button('+ Add phase',()=>phaseEditor()));
@@ -682,7 +869,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
         loading=false;
         tab='tasks';
         filters=initialFilters();
-        expanded.clear();
+        expanded.clear();filterOpen=false;groupInitialised=false;completionNotice=null;completionError='';completingKey='';animateKey='';
         host.replaceChildren();
       } else if(changedCard&&dashboardRepository){
         cardId=nextCard;modal?.close();configureRoute();render();
