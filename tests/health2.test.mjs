@@ -33,3 +33,15 @@ test('health migration is additive and owner-scoped',()=>{
  for(const table of ['daily','labs','care']){assert.match(sql,new RegExp('alter table public.hq2_health_'+table+' enable row level security'));assert.match(sql,new RegExp('on public.hq2_health_'+table+' for all to authenticated using \\(\\(select auth.uid\\(\\)\\)=owner_id\\) with check'));}
  assert.match(sql,/revoke all on .*from public,anon,authenticated/);assert.doesNotMatch(sql,/drop table|truncate|alter table public.hq_wellbeing/i);
 });
+
+test('Weight progress is based on earliest and latest record, with optional goal',async()=>{
+ const {weightSummary}=await import('../js/weight-tracker.js');
+ const rows=[{logged_on:'2026-12-28',pounds:153},{logged_on:'2026-12-10',pounds:155}];
+ assert.equal(weightSummary([],150),null);
+ assert.equal(weightSummary(rows).remaining,null);
+ assert.equal(weightSummary(rows,150).change,'2 lb lost');
+ assert.equal(weightSummary(rows,150).remaining,3);
+ assert.equal(weightSummary(rows,154).remaining,0);
+ assert.equal(weightSummary(rows,160).remaining,7);
+ assert.equal(weightSummary(rows,155).remaining,2);
+});
