@@ -57,3 +57,14 @@
 #health2View .health2-panel summary{cursor:pointer;color:#652F35}
 
 #health2View .care-goal-check{display:grid;place-items:center;min-height:44px;min-width:44px;cursor:pointer}
+
+/* Weight overview uses the same cream, oxblood and muted greens as the health cards. */
+#health2View .weight-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#health2View .weight-stat{display:grid;gap:5px;padding:12px;border:1px solid #D8C9BA;background:#FBF5EC;border-radius:12px;overflow-wrap:anywhere}
+#health2View .weight-stat span,#health2View .weight-stat small{font:12px/1.35 system-ui,sans-serif;color:#77685B}
+#health2View .weight-stat strong{font:400 clamp(18px,5vw,26px)/1.2 Georgia,serif;color:#294536}
+#health2View .weight-tracker .wellness-overview-chart,#health2View .weight-tracker .weight-history{background:#FBF5EC;border:1px solid #D8C9BA;border-radius:14px;padding:12px}
+#health2View .weight-tracker svg{display:block;width:100%;height:auto}
+#health2View .weight-tracker input{font-size:16px}
+#health2View .weight-tracker :is(.weight-entry-form,.weight-goal-form) button{background:#652F35;color:#FBF5EC}
+#health2View .health2-grid .health2-card:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
