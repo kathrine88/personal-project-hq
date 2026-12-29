@@ -44,3 +44,16 @@
 #health2View .health2-existing>.wellness-back[hidden]{display:none!important}
 #health2View .health2-existing h2{font-style:normal}
 @media(max-width:420px){.health2-grid .health2-card{min-height:165px;gap:6px}.health2-panel{padding:12px}.health2-grid .health2-value{font-size:clamp(21px,5.7vw,27px)}.health2-grid .health2-small,.health2-grid .health2-heart{font-size:11px}}
+
+/* Personal checklist, separate from the historical self-care log. */
+.care-goal-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.care-goal-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px solid #E4D8C9;padding:5px 0;min-width:0}
+#health2View .care-goal-row input[type=checkbox]{width:23px;height:23px;margin:10px;accent-color:#78896D;cursor:pointer;justify-self:center}
+.care-goal-copy{min-width:0;overflow-wrap:anywhere}
+#health2View .care-goal-title{display:block;width:100%;min-height:44px;background:none!important;border:0!important;color:#294536!important;padding:4px 0!important;text-align:left;font:400 15px/1.4 system-ui,sans-serif!important;overflow-wrap:anywhere}
+#health2View .is-complete .care-goal-title{color:#65735D!important;text-decoration:line-through}
+#health2View .care-goal-remove{min-height:44px;font:400 11px/1.3 system-ui,sans-serif!important;padding:4px!important;color:#77685B!important;border:0!important;background:none!important;text-decoration:underline}
+#health2View .health2-panel>progress{height:6px;width:100%;accent-color:#78896D}
+#health2View .health2-panel summary{cursor:pointer;color:#652F35}
+
+#health2View .care-goal-check{display:grid;place-items:center;min-height:44px;min-width:44px;cursor:pointer}
