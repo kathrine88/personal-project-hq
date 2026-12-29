@@ -64,6 +64,7 @@ export function parseTokens(data,now=Date.now()){
  if(typeof scope==='string'&&scope.trim().startsWith('[')){try{scope=JSON.parse(scope);}catch{throw new TokenFormatError('invalid_scope');}}
  const listed=typeof scope==='string'?scope.trim().split(/[\s,]+/).filter(Boolean):Array.isArray(scope)&&scope.every(x=>typeof x==='string')?scope:scope==null?[]:null;
  if(!listed)throw new TokenFormatError('invalid_scope');
- if(listed.length&&!listed.includes('daily'))throw new TokenFormatError('daily_not_granted');
- return {value:{access:data.access_token,refresh:data.refresh_token},expires:new Date(now+lifetime*1000).toISOString(),checkDaily:!listed.length};
+ // The provider's actual endpoint is authoritative when scope metadata is absent or unexpected.
+ // No token with ambiguous scope may be persisted on initial connect until the Daily API accepts it.
+ return {value:{access:data.access_token,refresh:data.refresh_token},expires:new Date(now+lifetime*1000).toISOString(),checkDaily:!listed.includes('daily')};
 }
