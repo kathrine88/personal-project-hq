@@ -12,13 +12,13 @@ const root=path.resolve(__dirname,'..'),owner='00000000-0000-4000-8000-000000000
   await page.route('**/*',async r=>{
    const u=new URL(r.request().url());
    if(u.hostname==='esm.sh')return r.fulfill({contentType:'application/javascript',body:fixture});
-   if(u.hostname==='developer.ouraring.com'){connected=true;return r.fulfill({contentType:'text/html',body:'<script>location.replace("https://project.test/index.html?oura=connected#wellbeing/sleep")</script>'});}
+   if(u.hostname==='cloud.ouraring.com'&&u.pathname==='/oauth/authorize'){connected=true;return r.fulfill({contentType:'text/html',body:'<script>location.replace("https://project.test/index.html?oura=connected#wellbeing/sleep")</script>'});}
    if(u.hostname==='rilqlmsojlplbaoxkztc.supabase.co'&&u.pathname.includes('/oura-auth/')){
     const endpoint=u.pathname.split('/').pop(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
     if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
     assert.equal(r.request().headers().authorization,'Bearer mock-preview');
     let data={configured:true,connected,needs_reconnect:false,last_sync:connected?'2026-12-29T07:00:00Z':null};
-    if(endpoint==='start')data={url:'https://developer.ouraring.com/authorize?scope=daily&state=mock'};
+    if(endpoint==='start')data={url:'https://cloud.ouraring.com/oauth/authorize?scope=daily&state=mock'};
     if(endpoint==='sync'){const body=r.request().postDataJSON();if(body.automatic)autoSync++;else manualSync++;data={...data,days:1,skipped:body.automatic};}
     if(endpoint==='disconnect'){connected=false;data={connected:false};}
     if(endpoint==='erase'){erased=true;data={deleted:true};}
