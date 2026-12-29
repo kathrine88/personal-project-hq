@@ -1,9 +1,9 @@
 import {dailyHistoryRows} from './oura-client.js?v=2';
-import {HEALTH_PAGES,HEALTH_CARDS,healthRoute,recentRange,today,within,newest,average,sleepText,goalSummary,DAILY_FIELDS,cleanDaily,cleanLab,parseLabRows,cleanCare} from './health2-core.js?v=hq28';
+import {HEALTH_PAGES,HEALTH_CARDS,healthRoute,recentRange,today,within,newest,average,sleepText,goalSummary,DAILY_FIELDS,cleanDaily,cleanLab,parseLabRows,cleanCare} from './health2-core.js?v=hq32';
 import {calendarDate,addDays,dateKey,ukCalendarDate} from './dates.js';
 import {createWellbeingGoals} from './wellbeing-goals.js';
 import {createWorkoutLibrary} from './workout-library.js';
-import {createWeightTracker} from './weight-tracker.js';
+import {createWeightTracker,weightSummary,formatWeight} from './weight-tracker.js?v=hq32';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const p=(text,cls='health2-small')=>el('p',text,cls);
 function link(text,href,cls='health2-link'){const a=el('a',text,cls);a.href=href;return a;}
@@ -27,7 +27,7 @@ function weekChart(host,rows,key,dateKeyName,title,max,format=String){
  sec.append(chart,p('Last 7 days · missing readings are left blank'));host.append(sec);
 }
 const countLabel=(n,singular,plural=singular+'s')=>n+' '+(n===1?singular:plural);
-const CARD_SUB={sleep:'Rest & recharge',movement:'Moving in ways you enjoy',mind:'How you’re feeling',physical:'Blood tests & health records',care:'Little things you want for yourself',goals:'Small steps that matter'};
+const CARD_SUB={sleep:'Rest & recharge',movement:'Moving in ways you enjoy',mind:'How you’re feeling',physical:'Blood tests & health records',care:'Little things you want for yourself',goals:'Small steps that matter',weight:'Weigh-ins & your personal goal'};
 export function createHealth2View({root,repository,wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn,signIn}){
  let page='home',active=false,seenSignedIn=false,epoch=0,loading=false,saving=false,modal=null,child=null,records={},failures={},ouraStatus=null,ouraBusy=false,ouraMessage='';
  const range=()=>recentRange(),daily=()=>records.daily==null?null:within(records.daily,'day',range()),checkins=()=>records.checkins==null?null:within(records.checkins,'checkin_date',range());
@@ -38,7 +38,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
    if(!active||!isSignedIn()||loading||saving||modal?.open||['goals','workouts','weight'].includes(page))return;
    const token=epoch;loading=true;render();
    const r=recentRange(ukCalendarDate(),30);
-   const sources={daily:()=>repository.daily(),labs:()=>repository.labs(),care:()=>repository.care(),careGoals:()=>repository.careGoals(),checkins:()=>wellbeingRepository.list(r.from,r.to),workouts:()=>workoutRepository.completions(),goals:()=>goalsRepository.list()};
+   const sources={daily:()=>repository.daily(),labs:()=>repository.labs(),care:()=>repository.care(),careGoals:()=>repository.careGoals(),checkins:()=>wellbeingRepository.list(r.from,r.to),workouts:()=>workoutRepository.completions(),goals:()=>goalsRepository.list(),...(page==='home'?{weights:()=>weightRepository.list(),weightGoal:()=>weightRepository.goal()}:{})};
    const keys=Object.keys(sources),results=await Promise.allSettled(keys.map(k=>sources[k]()));
    if(token!==epoch||!active||!isSignedIn())return;
    keys.forEach((key,i)=>{const res=results[i];if(res.status==='fulfilled'){records[key]=res.value;delete failures[key];}else{records[key]=null;failures[key]=true;}});
@@ -175,6 +175,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
      case 'mind':{const a=c&&average(c,'mood');val(avgText(a,' / 5'),err('checkins')||'Average mood · last 7 days');if(c)card.append(p('♡ '+countLabel(c.length,'check-in')+' · last 7 days','health2-heart'));break;}
      case 'physical':{const last=records.labs&&newest(records.labs,'tested_on');val(records.labs==null?'—':String(records.labs.length),err('labs')||'Lab results saved');card.append(p(last?'♡ Latest test: '+dayLabel(last.tested_on):'♡ Medichecks test results','health2-heart'));break;}
      case 'care':{const list=records.careGoals,done=list?.filter(x=>x.completed).length||0;val(list==null?'—':done+' of '+list.length,err('careGoals')||'Things complete');if(list?.length)progress(card,Math.round(done/list.length*100),'Personal checklist progress');const next=list?.find(x=>!x.completed);if(next)card.append(p('♡ '+next.title,'health2-heart'));break;}
+     case 'weight':{const w=records.weights&&weightSummary(records.weights,records.weightGoal);val(w?formatWeight(w.latest):'—',w?'Latest weigh-in':err('weights')||'Record your first weigh-in');if(w){card.append(p(w.change+' overall'));if(w.remaining!=null)card.append(p('♡ '+formatWeight(w.remaining)+' left to goal','health2-heart'));}break;}
      case 'goals':val(goals==null?'—':String(goals.count),err('goals')||'Personal goals');if(goals){if(goals.total)progress(card,goals.percent,'Milestones complete');card.append(p('♡ '+goals.done+' of '+goals.total+' milestones','health2-heart'));}break;
    }
  }
@@ -239,7 +240,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
      for(const rows of groups.values()){
        const details=el('details',null,'health2-lab-group');details.open=rows===groups.values().next().value;details.append(el('summary',rows[0].panel+' · '+dayLabel(rows[0].tested_on)+' · '+countLabel(rows.length,'result')));
        for(const r of rows){const entry=el('article',null,'health2-entry');entry.append(el('h3',r.marker),el('strong',r.result+(r.unit?' '+r.unit:''),'health2-value'));if(r.reference_range)line(entry,'Lab reference range',r.reference_range);if(r.lab_flag)line(entry,'Lab-reported flag',r.lab_flag);if(r.notes)entry.append(p(r.notes,'health2-note'));const actions=el('div',null,'health2-actions');actions.append(button('Edit',()=>labEditor(r)),button('Delete',()=>remove('labs',r.id,'this lab result')));entry.append(actions);details.append(entry);}list.append(details);}
-     root.append(list);const oura=panel('Oura Health Panels');oura.append(p('You can upload your lab PDF directly in the Oura app. HQ does not automatically import that PDF or blood test results from Oura.'),link('Oura lab PDF upload instructions','https://support.ouraring.com/hc/en-us/articles/43627485603987-Health-Panels'));root.append(oura,link('View existing weight history',healthRoute('weight')));
+     root.append(list);const oura=panel('Oura Health Panels');oura.append(p('You can upload your lab PDF directly in the Oura app. HQ does not automatically import that PDF or blood test results from Oura.'),link('Oura lab PDF upload instructions','https://support.ouraring.com/hc/en-us/articles/43627485603987-Health-Panels'));root.append(oura,link('Weight & progress',healthRoute('weight')));
    }else if(page==='care'){
      const sec=panel('Your personal wishlist'),list=records.careGoals;
      if(list!=null){
