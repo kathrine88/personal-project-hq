@@ -32,7 +32,7 @@ export function journalTaskGroups(rows,phases,{scoped=false}={}){
     name=tags[0]||(!scoped?phase.name:'Other tasks');
     order=tags.length?0:100;
    }
-   const key=(phase.id||'none')+':'+normal(name);
+   const key=(phase.id||'none')+':'+(!command&&!tags.length?'@untagged':normal(name));
    if(!byKey.has(key))byKey.set(key,{key,phaseId:phase.id||null,name,order,rows:[]});
    byKey.get(key).rows.push(row);
   }

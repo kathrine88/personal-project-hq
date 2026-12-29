@@ -149,3 +149,18 @@
 #projectView.workspace-hq2 #projectWorkspace .journal-check:focus-visible{outline:2px solid var(--journal-green);outline-offset:1px;border-radius:50%}
 #projectView.workspace-hq2 #projectWorkspace .journal-shopping-row>.journal-price{grid-column:3;grid-row:1;align-self:center;max-width:88px;overflow-wrap:anywhere}
 .workspace-dialog .journal-quick-item{font:400 18px/1.3 Georgia,serif;color:#294633;margin:.15rem 0 .5rem;overflow-wrap:anywhere}
+
+/* Reorder mode reuses the existing checklist hit area, avoiding squeezed titles/prices. */
+#projectView.workspace-hq2 #projectWorkspace .journal-reorder-toggle{min-height:44px!important;padding:0 9px!important;border:1px solid var(--journal-line)!important;border-radius:18px;background:var(--journal-paper)!important;color:var(--journal-ink)!important;font:500 12px/1.2 system-ui,sans-serif!important;box-shadow:none!important;white-space:nowrap}
+#projectView.workspace-hq2 #projectWorkspace .journal-reorder-toggle[aria-pressed="true"]{background:var(--journal-ink)!important;color:var(--journal-paper)!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-reorder-hint,#projectView.workspace-hq2 #projectWorkspace .journal-reorder-notice{font:400 12px/1.5 system-ui,sans-serif;color:var(--journal-muted);margin:8px 0}
+#projectView.workspace-hq2 #projectWorkspace .journal-row:is(.journal-tasks-row,.journal-shopping-row)>.journal-sort-handle{touch-action:none!important;cursor:grab;color:var(--journal-muted)!important;-webkit-user-select:none;user-select:none}
+#projectView.workspace-hq2 #projectWorkspace .journal-sort-handle:active{cursor:grabbing}
+#projectView.workspace-hq2 #projectWorkspace .journal-sort-handle:disabled{cursor:default;opacity:.35}
+#projectView.workspace-hq2 #projectWorkspace .journal-sort-dots{width:17px;height:25px;background:radial-gradient(circle,currentColor 1.65px,transparent 2px) 0 0/8px 8px;pointer-events:none}
+#projectView.workspace-hq2 #projectWorkspace .journal-reorder-title:disabled{opacity:1!important;cursor:default!important;pointer-events:none}
+#projectView.workspace-hq2 #projectWorkspace .journal-row.journal-dragging{opacity:.42;background:var(--journal-track)!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-row.journal-drop-before{box-shadow:0 -3px 0 var(--journal-ink)!important}
+#projectView.workspace-hq2 #projectWorkspace .journal-row.journal-drop-after{box-shadow:0 3px 0 var(--journal-ink)!important}
+.journal-drag-ghost{position:fixed;z-index:9999;pointer-events:none;max-width:min(270px,78vw);max-height:112px;overflow:hidden;padding:12px 14px;color:#294336;background:#f8f3e9;border:1px solid #b4a493;border-radius:9px;box-shadow:0 5px 24px #33251e30;font:400 13px/1.4 system-ui,sans-serif;overflow-wrap:anywhere;box-sizing:border-box}
+@media(max-width:380px){#projectView.workspace-hq2 #projectWorkspace .journal-list-toolbar{gap:5px}#projectView.workspace-hq2 #projectWorkspace .journal-reorder-toggle{padding:0 7px!important}}

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {applyListOrder,moveKey,mergeVisibleOrder,sameOrder} from '../js/project-row-order.js';
+import {journalTaskGroups} from '../js/project-journal-core.js';
+const rows=['a','b','c','d','e'].map(key=>({key,completed:key==='b'}));
+assert.deepEqual(applyListOrder(rows,'tasks',['c','a','missing','c']).map(r=>r.key),['c','a','b','d','e']);
+assert.deepEqual(moveKey(['a','c','e'],'a',2),['c','e','a']);
+assert.deepEqual(mergeVisibleOrder(['a','b','c','d','e'],['a','c','e'],['c','e','a']),['c','b','e','d','a']);
+assert.throws(()=>mergeVisibleOrder(['a','b'],['a'],['b']));
+assert.throws(()=>mergeVisibleOrder(['a','a'],['a'],['a']));
+assert(sameOrder(moveKey(['a','b'],'a',-1),['a','b']));
+const purchases=[{id:'a',estimated_pence:20000},{id:'b',estimated_pence:50000},{id:'c',status:'owned'}];
+assert.deepEqual(applyListOrder(purchases,'shopping',['b','a']).map(r=>[r.id,r.estimated_pence]),[['b',50000],['a',20000],['c',undefined]]);
+const phases=[{id:'1',name:'Blender'}];const taskRows=[{key:'a',phase_id:'1',tags:[]},{key:'b',phase_id:'1',tags:['Planning']}];
+assert.deepEqual(journalTaskGroups(taskRows,phases).map(g=>g.key),journalTaskGroups(taskRows,phases,{scoped:true}).map(g=>g.key));
+assert.equal(rows[1].completed,true);
+console.log('9 ordering assertions passed');

@@ -1,6 +1,7 @@
 import { WORKSPACE_TABS, TASK_STATES, SHOP_STATES, WEATHER, activeItem, workspaceRows,
   workspaceProgress, filterWorkspaceRows, remainingShopping } from './project-workspace-core.js';
-import { journalTaskGroups, journalCardTitle, JOURNAL_PAGE_TITLES, journalPhoto } from './project-journal-core.js?v=hq25';
+import { journalTaskGroups, journalCardTitle, JOURNAL_PAGE_TITLES, journalPhoto } from './project-journal-core.js?v=hq27-order';
+import { rowOrderKey, applyListOrder, moveKey, mergeVisibleOrder, sameOrder } from './project-row-order.js?v=hq27-order';
 import { gbp, newMoneyId, parsePounds, poundsInput, safeSource } from './money-core.js?v=phase2';
 import { defaultCards, cleanDashboardCards, DASHBOARD_KINDS, METRICS, scopePhase, cardPhase, cardStats, scopedRows, systemCard } from './project-dashboard-core.js?v=hq25';
 import { projectDashboardRoute, projectCardRoute } from './project-core.js';
@@ -73,6 +74,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   let scope='all', cardId='', layout=null, layoutError='', activeCard=null, scopedPhase=null;
   let pendingFocus=null, filterOpen=false, completionNotice=null, completionError='', completingKey='', animateKey='';
   let groupInitialised=false;
+  let reorderMode=false,reorderNotice='',dragSession=null;
   const cards=()=>layout||defaultCards(project,scope);
   const title=()=>scope==='command'?'Command station':scope!=='all'?((data&&scopePhase(data,scope)?.name)||'Your project'):project==='Christmas Planning'?'Christmas':project;
   const dashboardHref=()=>projectDashboardRoute(project,scope);
@@ -80,6 +82,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   function routeTo(id){location.hash=cardHref(id);}
   function configureRoute() {
     if(!dashboardRepository||!data)return;
+    cancelDrag();reorderMode=false;reorderNotice='';
     activeCard=cardId?(cards().find(c=>c.id===cardId)||systemCard(cardId)):null;
     scopedPhase=activeCard?cardPhase(data,scope,activeCard):scopePhase(data,scope);
     tab=activeCard?.kind||'tasks';
@@ -97,7 +100,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   };
 
   async function load(force = false) {
-    if (!project || !isSignedIn() || loading || (!force && (busy || modal?.open))) return;
+    if (!project || !isSignedIn() || loading || (!force && (busy || modal?.open || dragSession))) return;
     const token = epoch;
     const previous = data;
     const previousFailure = failure;
@@ -496,15 +499,133 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     return check;
   }
 
-  function rowView(kind,row) {
+  const savedOrder=(kind,groupKey)=>(data?.list_orders||[]).find(o=>o.kind===kind&&o.group_key===groupKey);
+  const orderedRows=(kind,groupKey,rows)=>applyListOrder(rows,kind,savedOrder(kind,groupKey)?.item_keys||[]);
+  const orderContext=(kind,groupKey,full,visible)=>({
+    kind,groupKey,fullKeys:full.map(r=>rowOrderKey(kind,r)),visibleKeys:visible.map(r=>rowOrderKey(kind,r))
+  });
+  function cancelDrag(){
+    const s=dragSession;if(!s)return;
+    dragSession=null;
+    window.removeEventListener('pointermove',s.move);
+    window.removeEventListener('pointerup',s.end);
+    window.removeEventListener('pointercancel',s.cancel);
+    window.removeEventListener('blur',s.cancel);
+    if(s.frame)cancelAnimationFrame(s.frame);
+    if(s.handle.hasPointerCapture?.(s.pointerId))s.handle.releasePointerCapture(s.pointerId);
+    s.row.classList.remove('journal-dragging');
+    for(const row of s.list.children)row.classList.remove('journal-drop-before','journal-drop-after');
+    s.ghost?.remove();
+  }
+  async function commitOrder(ctx,next,focusKey=''){
+    if(busy||loading||failure||data?.list_orders_error||!reorderMode||sameOrder(ctx.visibleKeys,next))return;
+    let keys;
+    try{keys=mergeVisibleOrder(ctx.fullKeys,ctx.visibleKeys,next);}
+    catch(error){reorderNotice=error.message;render();return;}
+    const token=epoch,savedProject=project,previous=savedOrder(ctx.kind,ctx.groupKey),y=window.scrollY;
+    const setOrder=order=>{
+      const others=(data.list_orders||[]).filter(o=>o.kind!==ctx.kind||o.group_key!==ctx.groupKey);
+      data={...data,list_orders:order?[...others,order].sort((a,b)=>a.kind.localeCompare(b.kind)||a.group_key.localeCompare(b.group_key)):others};
+    };
+    busy=true;reorderNotice='Saving order…';
+    setOrder({kind:ctx.kind,group_key:ctx.groupKey,item_keys:keys,version:previous?.version??null});
+    render();window.scrollTo(0,y);
+    try{
+      const saved=await repository.saveListOrder(savedProject,ctx.kind,ctx.groupKey,keys,previous?.version??null);
+      if(token!==epoch)return;
+      setOrder(saved);reorderNotice='Order saved';
+    }catch(error){
+      if(token!==epoch)return;
+      setOrder(previous);reorderNotice='Could not confirm the new order. Checking saved order…';
+      await load(true);
+      if(token!==epoch)return;
+      reorderNotice=failure||data?.list_orders_error?'Could not verify the order. Reload before trying again.':'Order was not confirmed. The saved list has been reloaded.';
+    }finally{
+      if(token===epoch){
+        busy=false;render();window.scrollTo(0,y);
+        if(focusKey)[...host.querySelectorAll('[data-order-key]')].find(b=>b.dataset.orderKey===focusKey)?.focus({preventScroll:true});
+      }
+    }
+  }
+  function beginRowDrag(event,handle,ctx,key){
+    if(!reorderMode||busy||loading||failure||dragSession||event.button!==0||event.isPrimary===false)return;
+    const row=handle.closest('li'),list=row?.parentElement;
+    if(!list||ctx.visibleKeys.length<2)return;
+    event.preventDefault();event.stopPropagation();
+    const s={handle,row,list,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,moved:false,index:ctx.visibleKeys.indexOf(key)};
+    dragSession=s;
+    const others=()=>[...list.children].filter(r=>r!==row);
+    function updateTarget(){
+      if(!s.moved)return;
+      const remaining=others();
+      for(const r of list.children)r.classList.remove('journal-drop-before','journal-drop-after');
+      let index=remaining.findIndex(r=>{const rect=r.getBoundingClientRect();return s.y<rect.top+rect.height/2;});
+      if(index<0)index=remaining.length;
+      s.index=index;
+      if(index<remaining.length)remaining[index].classList.add('journal-drop-before');
+      else remaining[remaining.length-1]?.classList.add('journal-drop-after');
+      if(s.ghost){
+        s.ghost.style.left=Math.max(8,Math.min(s.x+12,window.innerWidth-s.ghost.offsetWidth-8))+'px';
+        s.ghost.style.top=Math.max(8,Math.min(s.y+15,window.innerHeight-s.ghost.offsetHeight-8))+'px';
+      }
+    }
+    function autoScroll(){
+      if(dragSession!==s||!s.moved)return;
+      const edge=72,h=window.innerHeight;
+      const speed=s.y<edge?-Math.min(18,(edge-s.y)/4):s.y>h-edge?Math.min(18,(s.y-h+edge)/4):0;
+      if(speed){window.scrollBy(0,speed);updateTarget();}
+      s.frame=requestAnimationFrame(autoScroll);
+    }
+    s.move=e=>{
+      if(e.pointerId!==s.pointerId)return;
+      e.preventDefault();s.x=e.clientX;s.y=e.clientY;
+      if(!s.moved&&Math.hypot(s.x-s.startX,s.y-s.startY)<5)return;
+      if(!s.moved){
+        s.moved=true;row.classList.add('journal-dragging');
+        s.ghost=el('div',row.querySelector('.workspace-row-title')?.textContent||'Moving item','journal-drag-ghost');
+        s.ghost.setAttribute('aria-hidden','true');document.body.append(s.ghost);s.frame=requestAnimationFrame(autoScroll);
+      }
+      updateTarget();
+    };
+    s.end=e=>{
+      if(e.pointerId!==s.pointerId)return;
+      e.preventDefault();const moved=s.moved;
+      if(moved){s.x=e.clientX;s.y=e.clientY;updateTarget();}
+      const next=moveKey(ctx.visibleKeys,key,s.index);cancelDrag();
+      if(moved)void commitOrder(ctx,next);
+    };
+    s.cancel=e=>{if(e?.pointerId!=null&&e.pointerId!==s.pointerId)return;cancelDrag();};
+    window.addEventListener('pointermove',s.move,{passive:false});
+    window.addEventListener('pointerup',s.end,{passive:false});
+    window.addEventListener('pointercancel',s.cancel);
+    window.addEventListener('blur',s.cancel);
+    try{handle.setPointerCapture?.(event.pointerId);}catch{}
+  }
+  function sortHandle(kind,row,ctx){
+    const key=rowOrderKey(kind,row),index=ctx.visibleKeys.indexOf(key);
+    const handle=button('',e=>{e.preventDefault();e.stopPropagation();},'journal-check journal-sort-handle');
+    handle.dataset.orderKey=key;handle.disabled=busy||loading||!!failure||!!data?.list_orders_error||ctx.visibleKeys.length<2;
+    handle.setAttribute('aria-label','Move '+row.title+', item '+(index+1)+' of '+ctx.visibleKeys.length+'. Use Up and Down arrow keys or drag.');
+    handle.title='Drag to reorder, or use arrow keys';
+    const dots=el('span',null,'journal-sort-dots');dots.setAttribute('aria-hidden','true');handle.append(dots);
+    handle.addEventListener('pointerdown',e=>beginRowDrag(e,handle,ctx,key));
+    handle.addEventListener('keydown',e=>{
+      const target=e.key==='ArrowUp'?index-1:e.key==='ArrowDown'?index+1:e.key==='Home'?0:e.key==='End'?ctx.visibleKeys.length-1:null;
+      if(target===null)return;e.preventDefault();e.stopPropagation();
+      void commitOrder(ctx,moveKey(ctx.visibleKeys,key,target),key);
+    });
+    return handle;
+  }
+  function rowView(kind,row,ctx=null) {
     const item=el('li',null,'workspace-row journal-row journal-'+kind+'-row');
     item.dataset.workspaceItem=row.key || row.id;
     item.classList.toggle('is-complete',!!row.completed);
     const copy=el('div',null,'journal-row-copy');
     const main=button(row.title,()=>recordEditor(kind,row),'workspace-row-title');
+    if(ctx&&reorderMode){main.disabled=true;main.classList.add('journal-reorder-title');}
     copy.append(main);
     if(kind==='tasks'){
-      const check=checklistButton('tasks',row);
+      const check=ctx&&reorderMode?sortHandle(kind,row,ctx):checklistButton('tasks',row);
       item.append(check,copy);
       const label=[!['ready','completed'].includes(row.status)?TASK_STATES[row.status]:'',row.minutes?row.minutes+' min':'',row.weather&&row.weather!=='any'?WEATHER[row.weather]:'',row.scheduled_date?'Planner '+row.scheduled_date:'',row.optional?'Optional':''].filter(Boolean).join(' · ');
       if(label)copy.append(el('small',label,'journal-row-meta'));
@@ -513,7 +634,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     }
     item.append(copy);
     if(kind==='shopping'){
-      const check=checklistButton('shopping',row);item.prepend(check);
+      const check=ctx&&reorderMode?sortHandle(kind,row,ctx):checklistButton('shopping',row);item.prepend(check);
       const price=row.status==='purchased'?gbp(row.actual_pence):row.status==='owned'?'Already owned':row.estimated_pence==null?'Unpriced':gbp(row.estimated_pence);
       const priceEl=el('span',price,'journal-price');if(row.estimated_pence==null&&row.status==='planned')priceEl.classList.add('is-unpriced');
       const meta=[row.status==='planned'?'':SHOP_STATES[row.status],row.priority?row.priority[0].toUpperCase()+row.priority.slice(1)+' priority':'',row.optional?'Optional':''].filter(Boolean).join(' · ');
@@ -674,7 +795,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     }
     const taskRows=scopedRows(data,scope,{kind:'tasks',phase:''});
     const orderedGroups=journalTaskGroups(taskRows,isScoped?[phase]:[...data.phases.filter(p=>!p.archived),{id:null,name:'No phase'}],{scoped:isScoped});
-    const next=orderedGroups.flatMap(g=>g.rows).find(r=>r.status==='ready'&&activeItem(r)&&!r.completed);
+    const next=orderedGroups.flatMap(g=>orderedRows('tasks',g.key,g.rows)).find(r=>r.status==='ready'&&activeItem(r)&&!r.completed);
     const little=el('section',null,'journal-next');
     const littleCopy=el('div',null,'journal-next-copy');
     littleCopy.append(el('p','♡ Next little step','journal-next-label'));
@@ -728,7 +849,23 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
     if(filtered)filter.classList.add('has-filter');
     const add=button('+',()=>recordEditor(tab,null,filters.phase==='none'?'':filters.phase),'journal-icon-button journal-add');
     add.setAttribute('aria-label','+ Add '+KIND_NAMES[tab]);add.title='Add '+KIND_NAMES[tab];
+    if(['tasks','shopping'].includes(tab)){
+      const order=button(reorderMode?'Done':'Reorder',()=>{
+        cancelDrag();reorderMode=!reorderMode;reorderNotice='';render();
+        host.querySelector('.journal-reorder-toggle')?.focus({preventScroll:true});
+      },'journal-reorder-toggle');
+      order.setAttribute('aria-pressed',String(reorderMode));
+      order.disabled=busy||!!failure||(!reorderMode&&!!data.list_orders_error);
+      tools.append(order);
+    }
     tools.append(filter,add);top.append(count,tools);panel.append(top);
+    if(['tasks','shopping'].includes(tab)){
+      if(reorderMode)panel.append(el('p','Drag the dotted handles to move items within their section. Select Done to return to your checklist.','journal-reorder-hint'));
+      if(reorderNotice||data.list_orders_error){
+        const notice=el('p',data.list_orders_error||reorderNotice,'journal-reorder-notice');notice.setAttribute('role','status');panel.append(notice);
+        if(data.list_orders_error)panel.append(button('Retry loading order',()=>load(true),'journal-text-control'));
+      }
+    }
     if(tab==='tasks'){const meter=el('progress');meter.max=100;meter.value=p.percent||0;meter.className='journal-page-progress';meter.setAttribute('aria-label','Task progress');panel.append(meter);}
     const filterPanel=el('div',null,'journal-filter-panel');filterPanel.id='journal-filters';filterPanel.hidden=!filterOpen;filtersView(filterPanel,tab);
     filterPanel.append(button('Reset filters',()=>{filters=initialFilters();if(scopedPhase)filters.phase=scopedPhase.id;expanded.clear();groupInitialised=false;render();},'journal-text-control'));panel.append(filterPanel);
@@ -750,7 +887,9 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
         const stats=el('div',null,'journal-chapter-stats');stats.append(el('span',done+' / '+total));
         const progress=el('progress');progress.max=100;progress.value=total?done/total*100:0;progress.setAttribute('aria-label',group.name+' progress');progress.setAttribute('aria-valuetext',done+' of '+total+' complete');stats.append(progress);
         summary.append(no,text,stats,el('span',null,'journal-chevron'));detail.append(summary);
-        const list=el('ul',null,'workspace-list journal-task-list');list.append(...group.rows.filter(r=>matchedKeys.has(r.key)).map(r=>rowView(tab,r)));detail.append(list);panel.append(detail);
+        const sorted=orderedRows('tasks',group.key,group.rows),listRows=sorted.filter(r=>matchedKeys.has(r.key));
+        const ctx=orderContext('tasks',group.key,sorted,listRows);
+        const list=el('ul',null,'workspace-list journal-task-list');list.append(...listRows.map(r=>rowView(tab,r,ctx)));detail.append(list);panel.append(detail);
       }
       if(!visible.length)panel.append(el('p','No tasks match this view.','journal-empty'));
       if(!scopedPhase){
@@ -773,10 +912,15 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
         const section=el('section',null,'journal-record-section');
         if(!scopedPhase&&phase.id)section.append(el('h2',phase.name,'journal-record-heading'));
         if(['measurements','decisions','shopping','inventory'].includes(tab)){
-          const pending=records.filter(r=>!r.completed),complete=records.filter(r=>r.completed);
+          const groupKey='phase:'+(phase.id||'none');
+          const full=tab==='shopping'?orderedRows(tab,groupKey,scopedRowsForPage.filter(r=>(r.phase_id||null)===(phase.id||null))):records;
+          const matchingIds=new Set(records.map(r=>r.id));
+          const ordered=tab==='shopping'?full.filter(r=>matchingIds.has(r.id)):records;
+          const pending=ordered.filter(r=>!r.completed),complete=ordered.filter(r=>r.completed);
           for(const [label,listRows] of [[tab==='shopping'?'Still to buy':tab==='measurements'?'To measure':tab==='decisions'?'To decide':'Outstanding',pending],[tab==='shopping'?'Purchased or owned':tab==='measurements'?'Recorded':tab==='decisions'?'Agreed':'Complete',complete]]){
             if(!listRows.length)continue;section.append(el('h3',label+' · '+listRows.length,'journal-record-subheading'));
-            const list=el('ul',null,'workspace-list journal-record-list');list.append(...listRows.map(r=>rowView(tab,r)));section.append(list);
+            const ctx=tab==='shopping'?orderContext(tab,groupKey,full,listRows):null;
+             const list=el('ul',null,'workspace-list journal-record-list');list.append(...listRows.map(r=>rowView(tab,r,ctx)));section.append(list);
           }
         }else{
           const list=el('ul',null,'workspace-list journal-record-list');list.append(...records.map(r=>rowView(tab,r)));section.append(list);
@@ -790,6 +934,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
   }
 
   function render() {
+    cancelDrag();
     for (const detail of host.querySelectorAll('details[data-workspace-phase]')) {
       if(dashboardRepository&&!groupInitialised)continue;
       if (detail.open) expanded.add(detail.dataset.workspacePhase);
@@ -906,6 +1051,7 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       const changedScope=scope!==nextScope,changedCard=cardId!==nextCard;
       if (project!==next||changedScope) {
         epoch++;
+        cancelDrag();reorderMode=false;reorderNotice='';
         modal?.close();
         project=next;scope=nextScope;cardId=nextCard;layout=null;layoutError='';activeCard=null;scopedPhase=null;
         data=null;
@@ -928,6 +1074,6 @@ export function createProjectWorkspace({host,overall,repository,isSignedIn,signI
       void load();
     },
     refresh:load,
-    close() { epoch++; project=''; scope='all';cardId='';layout=null;activeCard=null;scopedPhase=null;pendingFocus=null;data=null; loading=false; busy=false; modal?.close(); host.replaceChildren(); overall.hidden=true; onAvailable(false); }
+    close() { cancelDrag();reorderMode=false;reorderNotice='';orderSaving=false;epoch++; project=''; scope='all';cardId='';layout=null;activeCard=null;scopedPhase=null;pendingFocus=null;data=null; loading=false; busy=false; modal?.close(); host.replaceChildren(); overall.hidden=true; onAvailable(false); }
   };
 }

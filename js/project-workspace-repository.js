@@ -14,11 +14,31 @@ export function createWorkspaceRepository(client, projects, money) {
   }
   return {
     async load(project) {
-      const data = await result(client.rpc('hq_project_workspace',{p_project:project}));
+      const [data,orders] = await Promise.all([
+        result(client.rpc('hq_project_workspace',{p_project:project})),
+        result(client.from('hq_project_list_orders').select('kind,group_key,item_keys,version').eq('project',project).order('kind').order('group_key'))
+          .then(value=>({value}),error=>({error}))
+      ]);
       if (!data || !['phases','tasks','shopping','records'].every(k=>Array.isArray(data[k]))) {
         throw Error('Could not load the complete project workspace.');
       }
-      return data;
+      return {...data,list_orders:orders.value||[],list_orders_error:orders.error?'Custom ordering could not load. Reload to retry.':''};
+    },
+    async saveListOrder(project,kind,groupKey,itemKeys,expectedVersion){
+      if(!['tasks','shopping'].includes(kind)||typeof groupKey!=='string'||!groupKey.length||groupKey.length>512||
+        !Array.isArray(itemKeys)||itemKeys.length>2000||itemKeys.some(k=>typeof k!=='string'||!k.length)||new Set(itemKeys).size!==itemKeys.length)
+        throw Error('Invalid list order.');
+      const {data:auth,error:authError}=await client.auth.getUser();
+      if(authError||!auth?.user?.id)throw Error('Sign in again to save the order.');
+      const owner_id=auth.user.id,values={item_keys:itemKeys,updated_at:new Date().toISOString()};
+      const table=client.from('hq_project_list_orders');
+      const query=expectedVersion==null
+        ?table.upsert({owner_id,project,kind,group_key:groupKey,...values,version:1},{onConflict:'owner_id,project,kind,group_key',ignoreDuplicates:true})
+        :table.update({...values,version:expectedVersion+1}).eq('owner_id',owner_id).eq('project',project)
+          .eq('kind',kind).eq('group_key',groupKey).eq('version',expectedVersion);
+      const saved=await result(query.select('kind,group_key,item_keys,version').maybeSingle());
+      if(!saved||JSON.stringify(saved.item_keys)!==JSON.stringify(itemKeys))throw Error('The order changed elsewhere. Reload and try again.');
+      return saved;
     },
     archived:async () => (await result(client.from('hq_project_settings').select('project').eq('archived',true))).map(row=>row.project),
     archive:(project, archived) => result(client.from('hq_project_settings').upsert({project,archived})),
