@@ -1,8 +1,10 @@
+import {createOuraClient,mergeDaily} from './oura-client.js?v=1';
 import {cleanDaily,cleanLab,cleanCare} from './health2-core.js?v=hq28';
 import {createPersonalListRepository} from './personal-list-repository.js';
 const DAILY='hq2_health_daily',LABS='hq2_health_labs',CARE='hq2_health_care';
 export function createHealth2Repository(client){
  const personal=createPersonalListRepository(client);
+ const oura=createOuraClient(client);
  async function owner(){const {data,error}=await client.auth.getUser();if(error||!data?.user)throw Error('Sign in to view your private health records.');return data.user.id;}
  async function checked(query){
    const {data,error}=await query;
@@ -17,7 +19,8 @@ export function createHealth2Repository(client){
    const uid=await owner();await checked(client.from(table).upsert({id,owner_id:uid,...row},{onConflict:'id'}));
  }
  return {
-   daily:()=>list(DAILY,'day,source,sleep_minutes,sleep_score,readiness_score,activity_score,steps,resting_hr,hrv_ms','day'),
+   oura,
+   async daily(){const cols='day,source,sleep_minutes,sleep_score,readiness_score,activity_score,steps,resting_hr,hrv_ms';const [manual,imported]=await Promise.all([list(DAILY,cols,'day'),list('hq2_oura_daily',cols,'day').catch(()=>[])]);return mergeDaily(manual,imported);},
    labs:()=>list(LABS,'id,tested_on,panel,marker,result,unit,reference_range,lab_flag,notes','id'),
    care:()=>list(CARE,'id,day,title,notes','id'),
    careGoals:()=>personal.list('care_goal'),
