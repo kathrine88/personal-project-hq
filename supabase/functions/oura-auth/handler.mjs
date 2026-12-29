@@ -1,4 +1,4 @@
-import {deriveKey,seal,unseal,random,challenge,dayRange,mapReadings,parseTokens,ENDPOINTS} from './core.mjs';
+import {deriveKey,seal,unseal,random,challenge,dayRange,mapReadings,parseTokens,TokenFormatError,ENDPOINTS} from './core.mjs';
 const origin='https://kathrine88.github.io';
 const callback='https://rilqlmsojlplbaoxkztc.supabase.co/functions/v1/oura-auth/callback';
 const returnTo=origin+'/personal-project-hq/index.html';
@@ -7,12 +7,19 @@ const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{...co
 const back=status=>new Response(null,{status:303,headers:{...cors,Location:returnTo+'?oura='+status+'#wellbeing/sleep'}});
 const STATES='hq2_oura_states',CONNS='hq2_oura_connections',DAILY='hq2_oura_daily';
 const safeStatus=row=>({configured:true,connected:!!row,needs_reconnect:!!row?.needs_reconnect,last_sync:row?.last_sync??null});
-const oauthErrors=new Set(['invalid_client','invalid_grant','invalid_request','invalid_scope','unauthorized_client','unsupported_grant_type','access_denied','server_error','temporarily_unavailable']);
+const oauthErrors=new Set(['invalid_client','invalid_grant','invalid_request','invalid_scope','unauthorized_client','unsupported_grant_type','access_denied','server_error','temporarily_unavailable','not_object','missing_access','missing_refresh','unsupported_type','invalid_expiry','daily_not_granted','invalid_response','not_json','not_form']);
 class ProviderError extends Error {constructor(status,invalid=false,code='other'){super('Oura request unsuccessful');this.status=status;this.invalid=invalid;this.code=oauthErrors.has(code)?code:'other';}}
 function diagnostic(stage,reason){console.warn('HQ_OURA_CALLBACK '+stage+' '+reason);}
 async function exchange(params,id,secret){
  const res=await fetch('https://api.ouraring.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json',Authorization:'Basic '+btoa(id+':'+secret)},body:new URLSearchParams(params),redirect:'error',signal:AbortSignal.timeout(10000)});
- const body=await res.json().catch(()=>({}));if(!res.ok)throw new ProviderError(res.status,body.error==='invalid_grant',body.error);try{return parseTokens(body);}catch{throw new ProviderError(200,false,'invalid_response');}
+ const media=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+ let body;
+ try{
+  if(media==='application/x-www-form-urlencoded')body=Object.fromEntries(new URLSearchParams(await res.text()));
+  else body=await res.json();
+ }catch{throw new ProviderError(res.status,false,media==='application/x-www-form-urlencoded'?'not_form':'not_json');}
+ if(!res.ok||body?.error)throw new ProviderError(res.status,body?.error==='invalid_grant',body?.error);
+ try{return parseTokens(body);}catch(e){throw new ProviderError(res.status,false,e instanceof TokenFormatError?e.code:'invalid_response');}
 }
 async function collect(endpoint,fields,token,range){
  let next='',rows=[];const seen=new Set();
@@ -49,6 +56,11 @@ export function createHandler(createClient,env){return async req=>{
    const verifier=await unseal(key,s.owner_id,'state',s.verifier_encrypted);
    stage='exchange';
    const tokens=await exchange({grant_type:'authorization_code',code,redirect_uri:callback,code_verifier:verifier},cid,secret);
+   if(tokens.checkDaily){
+    stage='daily_access';
+    // Verify the requested permission without importing any readings. An empty day is fine for a new ring.
+    await collect('daily_readiness','day',tokens.value.access,dayRange(new Date(),1));
+   }
    stage='save';
    const {error:save}=await db.from(CONNS).insert({owner_id:s.owner_id,token_encrypted:await seal(key,s.owner_id,'token',tokens.value),token_expires_at:tokens.expires});
    if(save){diagnostic('save',save.code==='23505'?'already':'database_error');return back(save.code==='23505'?'already':'failed');}
