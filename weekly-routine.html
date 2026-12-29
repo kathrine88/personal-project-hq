@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#652F35"><title>My weekly routine · Personal Project HQ</title>
+<link rel="manifest" href="./manifest.webmanifest?v=hq23">
+<link rel="apple-touch-icon" href="./images/apple-touch-icon-oxblood.png">
+<link rel="stylesheet" href="./js/hq-unified-shell.css?v=hq2">
+<link rel="stylesheet" href="./js/hq2-roadmap.css?v=3">
+<link rel="stylesheet" href="./js/weekly-routine.css?v=1">
+</head>
+<body><main class="roadmap-home routine-reference">
+<div class="hq-global-top"><span class="hq-global-label">HQ / YOUR PLANS</span><a class="roadmap-explore" href="./explore.html">Explore</a></div>
+<nav class="roadmap-nav" aria-label="Main navigation"><a href="./master-roadmap.html" aria-current="page">Roadmap</a><a href="./index.html#week">Planner</a><a href="./index.html#projects">Projects</a><a href="./index.html#money">Money</a></nav>
+<a class="routine-back" href="./master-roadmap.html">‹ Your roadmap</a>
+<header class="routine-heading"><h1>My weekly routine</h1><p>A little rhythm for each week.</p></header>
+<p class="routine-explanation">Your usual week, just for reference. Nothing here adds tasks or events to your Planner.</p>
+<div id="routine-status" role="status" aria-live="polite"></div>
+<div id="routine-days" class="routine-days"></div>
+</main>
+<dialog id="routine-editor" aria-labelledby="routine-editor-title"><form id="routine-form"><h2 id="routine-editor-title">Add to your routine</h2>
+<label>Day<select name="weekday" required></select></label>
+<label>Time of day<select name="period" required></select></label>
+<label>Category<select name="category" required></select></label>
+<label>Activity<input name="title" placeholder="e.g. Full hair care routine" required maxlength="160"></label>
+<label>Notes (optional)<textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+<p id="routine-editor-error" role="alert"></p>
+<div class="routine-form-actions"><button type="button" id="routine-cancel">Cancel</button><button type="submit" class="routine-primary">Save</button></div>
+</form></dialog>
+<script type="module" src="./js/weekly-routine.js?v=1"></script>
+</body></html>
