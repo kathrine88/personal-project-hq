@@ -1,4 +1,4 @@
-import {dailyHistoryRows} from './oura-client.js?v=1';
+import {dailyHistoryRows} from './oura-client.js?v=2';
 import {HEALTH_PAGES,HEALTH_CARDS,healthRoute,recentRange,today,within,newest,average,sleepText,goalSummary,DAILY_FIELDS,cleanDaily,cleanLab,parseLabRows,cleanCare} from './health2-core.js?v=hq28';
 import {calendarDate,addDays,dateKey,ukCalendarDate} from './dates.js';
 import {createWellbeingGoals} from './wellbeing-goals.js';
