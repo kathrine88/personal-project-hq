@@ -22,7 +22,7 @@ export function createOuraClient(client){
  }
  return {status:()=>call('status'),async start(){
    const result=await call('start',{}),url=new URL(result.url);
-   if(url.origin!=='https://developer.ouraring.com'||url.pathname!=='/authorize')throw Error('Unexpected Oura authorisation response.');
+   if(url.username||url.password||!((url.origin==='https://developer.ouraring.com'&&url.pathname==='/authorize')||(url.origin==='https://cloud.ouraring.com'&&url.pathname==='/oauth/authorize')))throw Error('Unexpected Oura authorisation response.');
    return url.href;
  },sync:(automatic=false)=>call('sync',{automatic}),disconnect:()=>call('disconnect',{}),erase:()=>call('erase',{})};
 }
