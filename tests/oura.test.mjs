@@ -48,7 +48,8 @@ test('OAuth API: state replay, PKCE, owner isolation, rotate, throttle, disconne
    const p=new URLSearchParams(opts.body);assert.equal(opts.headers.Authorization,'Basic '+btoa('mock-client:mock-client-secret'));assert.equal(p.has('client_secret'),false);
    if(p.get('grant_type')==='authorization_code'){assert.equal(p.get('redirect_uri'),'https://rilqlmsojlplbaoxkztc.supabase.co/functions/v1/oura-auth/callback');assert.ok(p.get('code_verifier'));tokens++;}
    else{assert.equal(p.get('refresh_token'),'refresh-'+tokens);refreshes++;tokens++;}
-   return Response.json({access_token:'access-'+tokens,refresh_token:'refresh-'+tokens,expires_in:3600,scope:'daily'});
+   if(p.get('grant_type')==='refresh_token')return new Response(new URLSearchParams({access_token:'access-'+tokens,refresh_token:'refresh-'+tokens,expires_in:'3600',scope:'daily'}),{headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+   return Response.json({access_token:'access-'+tokens,refresh_token:'refresh-'+tokens,expires_in:'3600',scope:''});
   }
   apiCalls++;assert.equal(opts.headers.Authorization,'Bearer access-'+tokens);
   if(deny)return Response.json({error:'denied'},{status:403});
@@ -63,8 +64,8 @@ test('OAuth API: state replay, PKCE, owner isolation, rotate, throttle, disconne
  assert.equal(tables.hq2_oura_connections.length,1);assert.ok(!tables.hq2_oura_connections[0].token_encrypted.includes('refresh-1'));
  assert.match((await request('callback?state='+state+'&code=fake-code',{jwt:''})).headers.get('Location'),/oura=expired/);assert.equal(tokens,1);
  assert.equal((await (await request('status',{jwt:'jwt-b'})).json()).connected,false);
- r=await request('sync',{method:'POST',body:{automatic:true}});assert.equal(r.status,200);assert.equal((await r.json()).days,1);assert.equal(tables.hq2_oura_daily[0].owner_id,A);assert.equal(tables.hq2_oura_daily[0].readiness_score,87);assert.equal(apiCalls,4);
- r=await request('sync',{method:'POST',body:{automatic:true}});assert.equal((await r.json()).skipped,true);assert.equal(apiCalls,4);
+ r=await request('sync',{method:'POST',body:{automatic:true}});assert.equal(r.status,200);assert.equal((await r.json()).days,1);assert.equal(tables.hq2_oura_daily[0].owner_id,A);assert.equal(tables.hq2_oura_daily[0].readiness_score,87);assert.equal(apiCalls,5);
+ r=await request('sync',{method:'POST',body:{automatic:true}});assert.equal((await r.json()).skipped,true);assert.equal(apiCalls,5);
  const conn=tables.hq2_oura_connections[0];conn.token_expires_at='1970-01-01';conn.last_attempt='1970-01-01';
  r=await request('sync',{method:'POST',body:{}});assert.equal(r.status,200);assert.equal(refreshes,1);
  conn.last_attempt='1970-01-01';deny=true;r=await request('sync',{method:'POST',body:{}});assert.equal(r.status,403);assert.equal(tables.hq2_oura_daily.length,1);
@@ -112,4 +113,13 @@ test('Browser accepts only exact official OAuth endpoints, including standard we
  for(const bad of ['https://cloud.ouraring.com/authorize','https://cloud.ouraring.com.evil.invalid/oauth/authorize','http://cloud.ouraring.com/oauth/authorize','https://user:password@cloud.ouraring.com/oauth/authorize']){
   next=bad;await assert.rejects(client.start(),/Unexpected Oura/);
  }
+});
+
+test('Token validation handles documented and serialized responses, rejects missing secrets and scopes',()=>{
+ const now=Date.parse('2026-12-29T10:00:00Z'),base={access_token:'mock-a',refresh_token:'mock-r'};
+ for(const v of [3600,'3600'])assert.equal(parseTokens({...base,expires_in:v,scope:'daily'},now).expires,'2026-12-29T11:00:00.000Z');
+ for(const scope of ['daily,personal',['daily'],'["daily"]'])assert.equal(parseTokens({...base,expires_in:3600,scope},now).checkDaily,false);
+ assert.equal(parseTokens({...base},now).expires,'2026-12-29T10:15:00.000Z');
+ assert.equal(parseTokens({...base,expires_in:3600,scope:''},now).checkDaily,true);
+ for(const v of [{...base,expires_in:'bad'},{...base,scope:'personal'},{access_token:'mock-a'},{refresh_token:'mock-r'}])assert.throws(()=>parseTokens(v,now));
 });
