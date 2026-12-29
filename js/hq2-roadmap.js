@@ -11,7 +11,7 @@ import {gardenSubsections,legacyGardenSubsections} from './garden-roadmap-core.j
 import {createFinance2Repository} from './finance2-repository.js';
 import {accountSummary,DEBTS} from './finance2-core.js';
 import {gbp} from './money-core.js';
-import {createHealth2Repository} from './health2-repository.js';
+import {createHealth2Repository} from './health2-repository.js?v=hq29';
 import {recentRange,within,newest,sleepText,average} from './health2-core.js';
 const client=createClient('https://rilqlmsojlplbaoxkztc.supabase.co','sb_publishable_3jueoHvfgcnIlCkVpRKwWQ_6iWLG627');
 const $=id=>document.getElementById(id);
@@ -53,7 +53,7 @@ async function planner(token){
  text('planner-label',m.total?m.completed+' of '+m.total+' tasks complete':'No tasks scheduled');
  text('planner-next','♡ '+w.label);
 }
-async function health(token){
+async function health(token,allowSync=true){
  const {from,to}=recentRange();
  const [daily,checkins,goals]=await Promise.allSettled([createHealth2Repository(client).daily(),client.auth.getUser().then(async({data,error})=>{if(error||!data?.user)throw Error('Sign in');const result=await client.from('hq_wellbeing_checkins').select('checkin_date,mood,energy,sleep_minutes').eq('user_id',data.user.id).gte('checkin_date',from).lte('checkin_date',to);if(result.error)throw result.error;return result.data||[];}),list('hq_wellbeing_goals','id,title,milestones,target_date')]);
  if(!current(token))return;
@@ -68,6 +68,7 @@ async function health(token){
  if(m!==null)heart(detail,'Mood: '+m.toFixed(1)+' / 5 · last 7 days');
  if(goals.status==='fulfilled'){const active=goals.value.find(x=>!x.milestones?.length||x.milestones.some(m=>!m.done));heart(detail,active?.title||'Personal goals');}
  else heart(detail,'Goals unavailable');
+ if(allowSync&&current(token)){const repo=createHealth2Repository(client);void repo.oura.status().then(s=>s.connected&&!s.needs_reconnect&&current(token)?repo.oura.sync(true):null).then(r=>{if(r&&!r.skipped&&current(token))void health(token,false);}).catch(()=>{});}
 }
 async function finances(token){
  const host=$('finance-summary');
