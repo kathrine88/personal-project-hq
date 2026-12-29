@@ -45,8 +45,25 @@ export function mapReadings(data,{start,end}){
  for(const [day,r] of primary){const x=rows.get(day);x.sleep_minutes=integer(r.total_sleep_duration,0,1440,60);x.resting_hr=integer(r.lowest_heart_rate,1,300);x.hrv_ms=integer(r.average_hrv,0,1000);}
  return [...rows.values()].filter(r=>FIELDS.some(k=>r[k]!==null)).sort((a,b)=>a.day.localeCompare(b.day));
 }
+// Only fixed diagnostic codes are thrown; never attach raw OAuth response data.
+export class TokenFormatError extends Error {
+ constructor(code){super('Unexpected token response');this.code=code;}
+}
 export function parseTokens(data,now=Date.now()){
- if(typeof data?.access_token!=='string'||!data.access_token||typeof data.refresh_token!=='string'||!data.refresh_token||typeof data.expires_in!=='number'||data.expires_in<=0)throw Error('Unexpected token response');
- if(typeof data.scope==='string'&&!data.scope.split(/\s+/).includes('daily'))throw Error('Daily access was not granted');
- return {value:{access:data.access_token,refresh:data.refresh_token},expires:new Date(now+data.expires_in*1000).toISOString()};
+ if(!data||typeof data!=='object'||Array.isArray(data))throw new TokenFormatError('not_object');
+ if(typeof data.access_token!=='string'||!data.access_token.trim())throw new TokenFormatError('missing_access');
+ if(typeof data.refresh_token!=='string'||!data.refresh_token.trim())throw new TokenFormatError('missing_refresh');
+ if(data.token_type!=null&&(typeof data.token_type!=='string'||data.token_type.toLowerCase()!=='bearer'))throw new TokenFormatError('unsupported_type');
+ // Some providers serialize a numeric expiry as a string. Normalize only positive integers.
+ const raw=data.expires_in;
+ const seconds=typeof raw==='number'?raw:typeof raw==='string'&&/^\d+$/.test(raw.trim())?Number(raw):NaN;
+ if(raw!=null&&(!Number.isSafeInteger(seconds)||seconds<=0))throw new TokenFormatError('invalid_expiry');
+ // A missing expiry is handled conservatively by refreshing after 15 minutes (and on HTTP 401).
+ const lifetime=raw==null?900:Math.min(seconds,31536000);
+ let scope=data.scope;
+ if(typeof scope==='string'&&scope.trim().startsWith('[')){try{scope=JSON.parse(scope);}catch{throw new TokenFormatError('invalid_scope');}}
+ const listed=typeof scope==='string'?scope.trim().split(/[\s,]+/).filter(Boolean):Array.isArray(scope)&&scope.every(x=>typeof x==='string')?scope:scope==null?[]:null;
+ if(!listed)throw new TokenFormatError('invalid_scope');
+ if(listed.length&&!listed.includes('daily'))throw new TokenFormatError('daily_not_granted');
+ return {value:{access:data.access_token,refresh:data.refresh_token},expires:new Date(now+lifetime*1000).toISOString(),checkDaily:!listed.length};
 }
