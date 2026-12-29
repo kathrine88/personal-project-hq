@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=hq23">
   <link rel="apple-touch-icon" href="./images/apple-touch-icon-oxblood.png">
   <link rel="stylesheet" href="./js/hq-unified-shell.css?v=hq2">
-  <link rel="stylesheet" href="./js/hq2-roadmap.css?v=3">
+  <link rel="stylesheet" href="./js/hq2-roadmap.css?v=4">
   <script>
     // Preserve links from Explore and any previously saved task deep link.
     if (new URLSearchParams(location.search).has('roadmapTask')) location.replace('./roadmap-archive.html'+location.search);
@@ -57,7 +57,7 @@
     <figure class="roadmap-card roadmap-photo"><img src="./images/roadmap-botanical.webp" alt="Burnt-orange wildflowers and softly focused foliage" width="434" height="348"></figure>
   </section>
   <footer class="roadmap-footer">
-    <a href="./roadmap-archive.html">Previous roadmap &amp; records</a>
+    <div class="roadmap-footer-links"><a class="roadmap-routine-button" href="./weekly-routine.html">My weekly routine</a><a href="./roadmap-archive.html">Previous roadmap &amp; records</a></div>
     <button id="roadmap-refresh" type="button">Refresh</button>
   </footer>
 </main>
