@@ -1,5 +1,5 @@
 import {addDays, dateKey, ukCalendarDate, validDate} from './dates.js';
-export const HEALTH_PAGES={home:'Health & wellbeing',sleep:'Sleep & recovery',movement:'Movement',mind:'Mental wellbeing',physical:'Physical health',care:'Self-care',goals:'Goals & milestones',workouts:'My workouts',weight:'Weight history'};
+export const HEALTH_PAGES={home:'Health & wellbeing',sleep:'Sleep & recovery',movement:'Movement',mind:'Mental wellbeing',physical:'Physical health',care:'Just things for me',goals:'Goals & milestones',workouts:'My workouts',weight:'Weight history'};
 export const HEALTH_CARDS=['sleep','movement','mind','physical','care','goals'];
 const LEGACY='#project/Health%20%26%20Fitness';
 export const healthRoute=(page='home')=>page==='home'?'#wellbeing':'#wellbeing/'+page;
