@@ -1,8 +1,18 @@
+export const formatWeight=n=>Number(n).toLocaleString('en-GB',{maximumFractionDigits:1})+' lb';
+export function weightSummary(entries,goal=null){
+ const ordered=[...entries].filter(r=>r.pounds!=null&&Number.isFinite(Number(r.pounds))).sort((a,b)=>a.logged_on.localeCompare(b.logged_on));
+ if(!ordered.length)return null;
+ const start=Number(ordered[0].pounds),latest=Number(ordered.at(-1).pounds),delta=Math.round((latest-start)*10)/10;
+ const target=goal==null?null:Number(goal);
+ const remaining=target==null?null:Math.round(Math.max(0,target<start?latest-target:target>start?target-latest:Math.abs(latest-target))*10)/10;
+ const change=delta<0?formatWeight(-delta)+' lost':delta>0?formatWeight(delta)+' gained':formatWeight(0);
+ return {start,latest,delta,change,remaining,target};
+}
 export function createWeightTracker({host,repository,isSignedIn,onChange}){
   const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
   const back=el('button','wellness-back','← Health & Wellbeing');back.type='button';
   const title=el('h2','','Weight & measurements');
-  const intro=el('p','','Record your weight in pounds and see your progress over time.');
+  const intro=el('p','','Record your weight in pounds and view your history over time.');
   const form=el('form','weight-entry-form');
   const date=el('input'),pounds=el('input'),save=el('button','','Save weigh-in');
   date.type='date';date.required=true;pounds.type='number';pounds.step='0.1';pounds.min='1';pounds.max='1499.9';pounds.placeholder='Weight (lb)';pounds.required=true;save.type='submit';
@@ -13,7 +23,7 @@ export function createWeightTracker({host,repository,isSignedIn,onChange}){
   const filters=el('div','weight-chart-filters');let period='all';for(const [value,label] of [['1','1 month'],['3','3 months'],['6','6 months'],['all','All time']]){const b=el('button','',label);b.type='button';b.dataset.period=value;b.addEventListener('click',()=>{period=value;draw();});filters.append(b);}
   const chart=el('section','wellness-overview-chart');
   const history=el('section','weight-history');
-  host.append(back,title,intro,goalForm,goalStatus,goalProgress,form,status,filters,chart,history);
+  host.append(back,title,intro,goalProgress,goalForm,goalStatus,form,status,filters,chart,history);
   const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
   const fmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
   const dateLabel=s=>fmt.format(new Date(s+'T12:00:00'));
@@ -21,13 +31,17 @@ export function createWeightTracker({host,repository,isSignedIn,onChange}){
   function draw(){
     for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.period===period));
     goalProgress.replaceChildren();
-    if(goal!==null && entries.length){
-      const ordered=[...entries].sort((a,b)=>a.logged_on.localeCompare(b.logged_on));
-      const start=Number(ordered[0].pounds),latest=Number(ordered[ordered.length-1].pounds);
-      const distance=Math.abs(start-goal),progress=distance===0?100:Math.max(0,Math.min(100,(start-latest)/(start-goal)*100));
-      const card=el('div','weight-goal-card');card.append(el('strong','','Goal: '+goal+' lb'),el('p','',distance===0?'Your starting weight matches your goal.':progress.toFixed(0)+'% of the way from your starting weight to your goal'));
-      const track=el('div','weight-goal-track');const fill=el('div','weight-goal-fill');fill.style.width=progress+'%';track.append(fill);card.append(track);goalProgress.append(card);
+    const summary=weightSummary(entries,goal);
+    const stats=el('div','weight-summary');
+    for(const [label,value,detail] of [
+      ['Current weight',summary?formatWeight(summary.latest):'—',summary?'Latest weigh-in':'No weigh-ins yet'],
+      ['Overall change',summary?summary.change:'—',summary?'Since '+formatWeight(summary.start):'From your first entry'],
+      ['Goal weight',goal==null?'—':formatWeight(goal),goal==null?'Optional personal goal':'Your chosen goal'],
+      ['Left to goal',summary?.remaining==null?'—':formatWeight(summary.remaining),summary?.remaining===0?'Goal reached':'Based on latest entry']
+    ]){
+      const stat=el('div','weight-stat');stat.append(el('span','',label),el('strong','',value),el('small','',detail));stats.append(stat);
     }
+    goalProgress.append(stats);
     chart.replaceChildren(el('h3','','Your weight progress'));
     if(!entries.length){chart.append(el('div','wellness-weight-empty','Your first weigh-in will start your chart.'));return;}
     const all=[...entries].sort((a,b)=>a.logged_on.localeCompare(b.logged_on));
@@ -39,10 +53,11 @@ export function createWeightTracker({host,repository,isSignedIn,onChange}){
     chart.append(info);
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 330 160');svg.setAttribute('role','img');svg.setAttribute('aria-label','Weight history chart in pounds');
     const values=ascending.map(x=>Number(x.pounds)),min=Math.min(...values),max=Math.max(...values),span=Math.max(max-min,1);
-    const points=values.map((v,i)=>[22+(ascending.length===1?0:i*286/(ascending.length-1)),132-(v-min)/span*103]);
-    for(let i=0;i<3;i++){const line=document.createElementNS(svg.namespaceURI,'line');line.setAttribute('x1','22');line.setAttribute('x2','310');line.setAttribute('y1',String(29+i*51));line.setAttribute('y2',String(29+i*51));line.setAttribute('stroke','#e0dfd1');svg.append(line);}
+    const startTime=Date.parse(first.logged_on),spanTime=Math.max(Date.parse(last.logged_on)-startTime,1);
+    const points=values.map((v,i)=>[52+(ascending.length===1?130:(Date.parse(ascending[i].logged_on)-startTime)*260/spanTime),132-(v-min)/span*103]);
+    for(let i=0;i<3;i++){const line=document.createElementNS(svg.namespaceURI,'line');line.setAttribute('x1','52');line.setAttribute('x2','312');line.setAttribute('y1',String(29+i*51));line.setAttribute('y2',String(29+i*51));line.setAttribute('stroke','#e0dfd1');svg.append(line);const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x','46');label.setAttribute('y',String(32+i*51));label.setAttribute('text-anchor','end');label.setAttribute('font-size','10');label.setAttribute('fill','#77685B');label.textContent=(min+span*(1-i/2)).toFixed(1);svg.append(label);}
     if(points.length>1){const path=document.createElementNS(svg.namespaceURI,'polyline');path.setAttribute('points',points.map(p=>p.join(',')).join(' '));path.setAttribute('fill','none');path.setAttribute('stroke','#74463e');path.setAttribute('stroke-width','3');svg.append(path);}
-    points.forEach(([cx,cy])=>{const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',String(cx));dot.setAttribute('cy',String(cy));dot.setAttribute('r','3.5');dot.setAttribute('fill','#74463e');svg.append(dot);});
+    points.forEach(([cx,cy],i)=>{const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',String(cx));dot.setAttribute('cy',String(cy));dot.setAttribute('r','3.5');dot.setAttribute('fill','#74463e');const hint=document.createElementNS(svg.namespaceURI,'title');hint.textContent=dateLabel(ascending[i].logged_on)+' · '+formatWeight(values[i]);dot.append(hint);svg.append(dot);});
     chart.append(svg);
     const dates=el('div','wellness-weight-dates');dates.append(el('span','',dateLabel(ascending[0].logged_on)),el('span','',dateLabel(ascending[ascending.length-1].logged_on)));chart.append(dates);
   }
@@ -54,6 +69,6 @@ export function createWeightTracker({host,repository,isSignedIn,onChange}){
   }
   goalForm.addEventListener('submit',async e=>{e.preventDefault();if(!isSignedIn()||!goalInput.value)return;goalSave.disabled=true;goalStatus.textContent='Saving goal…';try{await repository.saveGoal(Number(goalInput.value));goal=Number(goalInput.value);goalStatus.textContent='Goal saved';draw();onChange?.();}catch(error){goalStatus.textContent=error.message;}finally{goalSave.disabled=false;}});
   form.addEventListener('submit',async e=>{e.preventDefault();if(!isSignedIn())return;save.disabled=true;status.textContent='Saving…';try{await repository.save(date.value,Number(pounds.value));pounds.value='';await refresh();onChange?.();}catch(error){status.textContent=error.message;}finally{save.disabled=false;}});
-  function show(value){visible=value;host.hidden=!value;if(value){date.value=today();void refresh();}}
+  function show(value){visible=value;host.hidden=!value;if(value){date.max=today();date.value=today();void refresh();}}
   return {show,back,refresh};
 }
