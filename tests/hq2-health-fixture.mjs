@@ -39,7 +39,8 @@ table.hq2_finance_items=JSON.parse(localStorage.getItem('qa-finance-items')||'[]
 
 table.hq2_health_daily=JSON.parse(localStorage.getItem('qa-hq2_health_daily')||JSON.stringify([{day:date,owner_id:owner,source:'oura_manual',sleep_minutes:423,sleep_score:79,readiness_score:81,activity_score:76,steps:5812,resting_hr:61,hrv_ms:45}]));
 table.hq2_health_labs=JSON.parse(localStorage.getItem('qa-hq2_health_labs')||'[]');
-table.hq2_health_care=JSON.parse(localStorage.getItem('qa-hq2_health_care')||'[]');
+table.hq2_health_care=JSON.parse(localStorage.getItem('qa-hq2_health_care')||JSON.stringify([{id:'old-care',owner_id:owner,day:date,title:'Previously logged moment',notes:'Preserved history'}]));
+table.hq2_personal_items=JSON.parse(localStorage.getItem('qa-hq2_personal_items')||'[]');
 table.hq_wellbeing_checkins=[{checkin_date:date,mood:4,energy:3,rested:3,sleep_minutes:420,notes:'Synthetic QA check-in'}];
 table.hq_workout_completions=[{id:1,completed_on:date,routine_name:'Gentle walk'}];
 table.hq_workout_routines=[];
@@ -62,12 +63,13 @@ from(name){
  const api={select:()=>api,order:()=>api,range:(a,b)=>{q.range=[a,b];return api},limit:()=>api,eq:(k,v)=>{q.filters.push([k,v]);return api},gte:(k,v)=>{q.bounds.push([k,v,'gte']);return api},lte:(k,v)=>{q.bounds.push([k,v,'lte']);return api},in:()=>api,single:()=>{q.single=true;return api},maybeSingle:()=>{q.single=true;return api},insert:v=>{q.op='insert';q.values=v;return api},upsert:v=>{q.op='upsert';q.values=v;return api},update:v=>{q.op='update';q.values=v;return api},delete:()=>{q.op='delete';return api},then:(ok,bad)=>{
   const matches=row=>q.filters.every(([k,v])=>row[k]===v||(!Object.hasOwn(row,k)&&['owner_id','user_id'].includes(k)))&&q.bounds.every(([k,v,op])=>op==='gte'?row[k]>=v:row[k]<=v);
   let result;
+  if(name==='hq2_personal_items'&&q.op!=='list'&&localStorage.getItem('qa-personal-fail'))return reply(null,{message:'QA failed save'}).then(ok,bad);
   if(q.op==='list'){result=rows.filter(matches).slice(...(q.range?[q.range[0],q.range[1]+1]:[0]));result=q.single?result[0]||null:result;}
-  else if(q.op==='update'){result=rows.find(matches);Object.assign(result,q.values)}
+  else if(q.op==='update'){result=rows.find(matches)||null;if(result)Object.assign(result,q.values)}
   else if(q.op==='insert'){result={id:next++,completed:false,...q.values};rows.push(result);}
-  else if(q.op==='delete'){for(let i=rows.length-1;i>=0;i--)if(matches(rows[i]))rows.splice(i,1);result=null;}
+  else if(q.op==='delete'){let removed=null;for(let i=rows.length-1;i>=0;i--)if(matches(rows[i]))removed=rows.splice(i,1)[0];result=name==='hq2_personal_items'?removed:null;}
   else if(q.op==='upsert'&&name.startsWith('hq2_health_')){const vals=Array.isArray(q.values)?q.values:[q.values],key=name==='hq2_health_daily'?'day':'id';result=vals.map(v=>{const at=rows.findIndex(r=>r[key]===v[key]);if(at<0)rows.push(v);else rows[at]=v;return v;});if(!Array.isArray(q.values))result=result[0];}
   else if(q.op==='upsert'){const key=name==='hq_planner_details'?'item_key':name.startsWith('hq2_finance_')?'id':'day';const at=rows.findIndex(x=>name==='hq_project_dashboard_layouts'?x.project===q.values.project&&x.scope===q.values.scope:x[key]===q.values[key]);if(name.startsWith('hq2_finance_')){result={created_at:new Date().toISOString(),version:1,...q.values};if(at<0)rows.push(result);else rows[at]=result;}
   else{if(at<0)rows.push(q.values);else rows[at]=q.values;result=q.values;}}
-  if(name.startsWith('hq2_health_')&&q.op!=='list')localStorage.setItem('qa-'+name,JSON.stringify(rows));if(name==='hq_project_dashboard_layouts'&&q.op==='upsert')localStorage.setItem('qa-layouts',JSON.stringify(rows));if(name==='hq2_finance_snapshots'&&q.op!=='list')localStorage.setItem('qa-finance-totals',JSON.stringify(rows));if(name==='hq2_finance_items'&&q.op!=='list')localStorage.setItem('qa-finance-items',JSON.stringify(rows));return reply(result).then(ok,bad);
+  if((name.startsWith('hq2_health_')||name==='hq2_personal_items')&&q.op!=='list')localStorage.setItem('qa-'+name,JSON.stringify(rows));if(name==='hq_project_dashboard_layouts'&&q.op==='upsert')localStorage.setItem('qa-layouts',JSON.stringify(rows));if(name==='hq2_finance_snapshots'&&q.op!=='list')localStorage.setItem('qa-finance-totals',JSON.stringify(rows));if(name==='hq2_finance_items'&&q.op!=='list')localStorage.setItem('qa-finance-items',JSON.stringify(rows));return reply(result).then(ok,bad);
  }};return api;}}}
