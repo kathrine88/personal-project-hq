@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {cleanPersonalItem,routineDays} from '../js/personal-list-core.js';
+test('routine entries stay on a weekly reference, with supported periods and categories',()=>{
+ const item=cleanPersonalItem('routine',{title:'  Hair care ',weekday:'7',period:'afternoon',category:'selfcare',notes:' Sunday '});
+ assert.deepEqual(item,{title:'Hair care',notes:'Sunday',weekday:7,period:'afternoon',category:'selfcare'});
+ assert.equal(routineDays([item]).length,7);
+ assert.equal(routineDays([item])[6].items[0].title,'Hair care');
+ assert.throws(()=>cleanPersonalItem('routine',{...item,weekday:8}));
+ assert.throws(()=>cleanPersonalItem('routine',{...item,period:'invalid'}));
+ assert.throws(()=>cleanPersonalItem('routine',{...item,category:'invalid'}));
+ assert.deepEqual(cleanPersonalItem('care_goal',{title:'A little personal goal',completed:true,weekday:1}),{title:'A little personal goal',notes:''});
+});
+test('private table enforces owner isolation, routine shape and checklist completion', {skip:!process.env.PGLITE_MODULE},async t=>{
+ const {PGlite}=await import(process.env.PGLITE_MODULE);const db=await PGlite.create();t.after(()=>db.close());
+ const A='00000000-0000-4000-8000-000000000101',B='00000000-0000-4000-8000-000000000102';
+ await db.exec("create role authenticated; create role anon; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; grant usage on schema auth to authenticated; insert into auth.users values ('"+A+"'),('"+B+"');");
+ await db.exec(readFileSync(new URL('../migrations/20261229_hq28_personal_lists.sql',import.meta.url),'utf8'));
+ const sql=async(s,args=[]) => (await db.query(s,args)).rows;
+ const signed=async uid=>{await db.exec('reset role');await sql("select set_config('request.jwt.claim.sub',$1,false)",[uid]);await db.exec('set role authenticated');};
+ await signed(A);
+ await sql("insert into public.hq2_personal_items(kind,title,weekday,period,category) values ('routine','Hair care',7,'afternoon','selfcare')");
+ const goal=(await sql("insert into public.hq2_personal_items(kind,title) values ('care_goal','Personal goal') returning id"))[0].id;
+ await sql('update public.hq2_personal_items set completed=true where id=$1',[goal]);
+ assert.equal((await sql('select completed from public.hq2_personal_items where id=$1',[goal]))[0].completed,true);
+ await assert.rejects(sql("insert into public.hq2_personal_items(kind,title,weekday,period,category,completed) values ('routine','bad',1,'morning','movement',true)"),/check constraint/);
+ await assert.rejects(sql("insert into public.hq2_personal_items(kind,title,weekday) values ('routine','bad',null)"),/check constraint/);
+ await assert.rejects(sql("insert into public.hq2_personal_items(owner_id,kind,title) values ($1,'care_goal','bad')",[B]),/row-level security/);
+ await signed(B);assert.equal((await sql('select * from public.hq2_personal_items')).length,0);
+ await sql('update public.hq2_personal_items set completed=false where id=$1',[goal]);
+ await signed(A);assert.equal((await sql('select completed from public.hq2_personal_items where id=$1',[goal]))[0].completed,true);
+ await db.exec('reset role; set role anon');await assert.rejects(sql('select * from public.hq2_personal_items'),/permission denied/);
+});
