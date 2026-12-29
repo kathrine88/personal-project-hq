@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler} from '../supabase/functions/oura-auth/handler.mjs';
 import {deriveKey,seal,unseal,mapReadings,dayRange,parseTokens} from '../supabase/functions/oura-auth/core.mjs';
-import {mergeDaily,dailyHistoryRows} from '../js/oura-client.js';
+import {createOuraClient,mergeDaily,dailyHistoryRows} from '../js/oura-client.js';
 const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000000002';
 const range=dayRange(new Date('2026-12-29T12:00:00Z')),day=range.end;
 test('mapping preserves missing values and excludes deleted sleep, nap and score contributors',()=>{
@@ -100,4 +100,16 @@ test('Postgres migration: tokens unreadable by clients; imports owner-read-only;
  await role('service_role');assert.equal((await sql('select * from hq2_oura_connections')).length,1);
  await assert.rejects(sql(`insert into hq2_oura_daily(owner_id,day,readiness_score) values ('${A}','2026-12-28',101)`),/check constraint/);
  await db.exec('reset role');assert.deepEqual(await sql('select readiness_score from hq2_health_daily'),[{readiness_score:75}]);
+});
+
+test('Browser accepts only exact official OAuth endpoints, including standard web flow',async t=>{
+ const oldFetch=globalThis.fetch;let next;
+ const client=createOuraClient({auth:{getSession:async()=>({data:{session:{access_token:'fake'}}})}});
+ globalThis.fetch=async()=>Response.json({url:next});t.after(()=>globalThis.fetch=oldFetch);
+ for(const endpoint of ['https://cloud.ouraring.com/oauth/authorize','https://developer.ouraring.com/authorize']){
+  next=endpoint+'?state=sample';assert.equal(await client.start(),next);
+ }
+ for(const bad of ['https://cloud.ouraring.com/authorize','https://cloud.ouraring.com.evil.invalid/oauth/authorize','http://cloud.ouraring.com/oauth/authorize','https://user:password@cloud.ouraring.com/oauth/authorize']){
+  next=bad;await assert.rejects(client.start(),/Unexpected Oura/);
+ }
 });
