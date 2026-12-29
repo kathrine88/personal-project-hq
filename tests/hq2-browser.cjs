@@ -23,6 +23,12 @@ const table={
 };
 const events=[{id:eventId,owner_id:owner,kind:'event',title:'Lunch appointment',start_date:date,end_date:null,start_time:'12:30:00',all_day:false,notes:'',version:1,repeat_rule:'never',reminder_schedule:'none'}];
 let next=4,writes=0;
+// Live-shaped Garden workspace: journal groups are nested under real phases.
+const gardenWorkspace={phases:[{id:'cleanup',name:'Clean up',position:2},{id:'planning',name:'Measurements & planning',position:1},{id:'empty',name:'Empty',position:0},{id:'archived',name:'Old pond',position:-1,archived:true}],tasks:[],shopping:[],records:[]};
+for(const [phase_id,tags,prefix] of [['planning',[],'planning'],['cleanup',['Clearance'],'clearance'],['cleanup',['Trees','shrubs & structure'],'trees']]){
+  for(let i=0;i<2;i++)gardenWorkspace.tasks.push({key:prefix+i,title:prefix+i,phase_id,tags,completed:i===0});
+}
+
 const clientModule=`export function createClient(){
  const signed=()=>localStorage.getItem('mockSigned')!=='no';let callback;
  const send=q=>fetch('/__fixture',{method:'POST',body:JSON.stringify(q)}).then(r=>r.json());
@@ -57,6 +63,7 @@ const clientModule=`export function createClient(){
           const row={id:p_id,owner_id:owner,version:(previous?.version||0)+1,...p_values,...(task?{task_id:task.id,title:null,start_date:null}:{}),planner_category:p_values.kind==='event'?null:p_values.planner_category};
           if(previous)Object.assign(previous,row);else events.push(row);writes++;return reply({entry_id:p_id,entry:row,task});
        }
+       if(q.rpc==='hq_project_workspace'&&q.args.p_project==='Garden')return reply(gardenWorkspace);
        if(q.rpc==='hq_project_snapshot'){
           const project=q.args.p_project,id=project==='Garden'?sectionId:commandId,name=project==='Garden'?'Pond':'Command station';
           return reply({revision:'fixture',sections:[{id,project,name,position:0}],milestones:[{id:'a',project,section_id:id,name:'Measure area',completed:true,position:0},{id:'b',project,section_id:id,name:'Buy materials',completed:false,position:1}]});
@@ -79,6 +86,32 @@ const clientModule=`export function createClient(){
  await page.waitForFunction(()=>document.querySelector('#planner-ring span').textContent==='33%'&&document.querySelector('#command-ring span').textContent==='50%'&&document.querySelector('#health-trend').textContent.includes('81 / 100')&&document.querySelector('#finance-summary').textContent.includes('25%'));
  assert.equal(writes,0);assert.equal(await page.locator('.roadmap-card').count(),6);await page.waitForFunction(()=>{const i=document.querySelector('.roadmap-photo img');return i?.complete&&i.naturalWidth>0});
  assert.equal(await page.locator('#garden-ring span').textContent(),'50%');
+ const names=()=>page.locator('#garden-summary .bar-label span').allTextContents();
+ assert.deepEqual(await names(),['Measurements & planning','Clearance']);
+ const gardenCard=page.locator('.roadmap-card').filter({has:page.locator('#garden-ring')});
+ await page.waitForFunction(()=>!document.querySelector('#roadmap-refresh').disabled);
+ const originalHeight=(await gardenCard.boundingBox()).height;
+ gardenWorkspace.tasks.find(t=>t.key==='planning1').completed=true;
+ await page.locator('#roadmap-refresh').click();
+ await page.waitForFunction(()=>document.querySelector('#garden-ring span')?.textContent==='67%');
+ assert.deepEqual(await names(),['Clearance','Trees']);
+ await page.waitForFunction(()=>!document.querySelector('#roadmap-refresh').disabled);
+ assert.equal((await gardenCard.boundingBox()).height,originalHeight);
+ gardenWorkspace.tasks.find(t=>t.key==='clearance1').completed=true;
+ await page.locator('#roadmap-refresh').click();
+ await page.waitForFunction(()=>document.querySelector('#garden-ring span')?.textContent==='83%');
+ assert.deepEqual(await names(),['Trees']);
+ gardenWorkspace.tasks.find(t=>t.key==='trees1').completed=true;
+ await page.locator('#roadmap-refresh').click();
+ await page.waitForFunction(()=>document.querySelector('#garden-summary')?.textContent.includes('All subsections complete'));
+ assert.equal(await page.locator('#garden-summary .bar-line').count(),0);
+ for(const t of gardenWorkspace.tasks)t.completed=t.key.endsWith('0');
+ await page.locator('#roadmap-refresh').click();
+ await page.waitForFunction(()=>document.querySelector('#garden-ring span')?.textContent==='50%');
+ assert.deepEqual(await names(),['Measurements & planning','Clearance']);
+ assert.equal(writes,0);
+ await page.waitForFunction(()=>!document.querySelector('#roadmap-refresh').disabled);
+
  assert.match(await page.locator('#command-summary').textContent(),/Buy materials/);
  assert.equal(await page.locator('.roadmap-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
