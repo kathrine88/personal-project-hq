@@ -11,7 +11,7 @@ const oauthErrors=new Set(['invalid_client','invalid_grant','invalid_request','i
 class ProviderError extends Error {constructor(status,invalid=false,code='other'){super('Oura request unsuccessful');this.status=status;this.invalid=invalid;this.code=oauthErrors.has(code)?code:'other';}}
 function diagnostic(stage,reason){console.warn('HQ_OURA_CALLBACK '+stage+' '+reason);}
 async function exchange(params,id,secret){
- const res=await fetch('https://api.ouraring.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json',Authorization:'Basic '+btoa(id+':'+secret)},body:new URLSearchParams(params),redirect:'error',signal:AbortSignal.timeout(10000)});
+ const res=await fetch('https://api.ouraring.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json','User-Agent':'PersonalProjectHQ/1.0',Authorization:'Basic '+btoa(id+':'+secret)},body:new URLSearchParams(params),redirect:'error',signal:AbortSignal.timeout(10000)});
  const media=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
  let body;
  try{
@@ -26,7 +26,7 @@ async function collect(endpoint,fields,token,range){
  for(let i=0;i<10;i++){
   const url=new URL('https://api.ouraring.com/v2/usercollection/'+endpoint);
   const params=new URLSearchParams({start_date:range.start,end_date:range.end,fields});if(next)params.set('next_token',next);url.search=params.toString();
-  const res=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json','User-Agent':'PersonalProjectHQ/1.0'},signal:AbortSignal.timeout(8000)});
+  const res=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json','User-Agent':'PersonalProjectHQ/1.0'},redirect:'error',signal:AbortSignal.timeout(8000)});
   if(!res.ok)throw new ProviderError(res.status);
   const body=await res.json();if(!Array.isArray(body.data))throw Error('Invalid data');rows.push(...body.data);
   if(!body.next_token)return rows;
@@ -56,11 +56,11 @@ export function createHandler(createClient,env){return async req=>{
    const verifier=await unseal(key,s.owner_id,'state',s.verifier_encrypted);
    stage='exchange';
    const tokens=await exchange({grant_type:'authorization_code',code,redirect_uri:callback,code_verifier:verifier},cid,secret);
-   if(tokens.checkDaily){
-    stage='daily_access';
-    // Verify the requested permission without importing any readings. An empty day is fine for a new ring.
-    await collect('daily_readiness','day',tokens.value.access,dayRange(new Date(),1));
-   }
+   stage='daily_access';
+   diagnostic(stage,tokens.checkDaily?'scope_unconfirmed':'scope_reported_daily');
+   // The provider enforces access; no credential is persisted unless the API itself accepts it.
+   // Verify a one-day read without importing anything. A valid empty response is fine.
+   await collect('daily_readiness','day',tokens.value.access,dayRange(new Date(),1));
    stage='save';
    const {error:save}=await db.from(CONNS).insert({owner_id:s.owner_id,token_encrypted:await seal(key,s.owner_id,'token',tokens.value),token_expires_at:tokens.expires});
    if(save){diagnostic('save',save.code==='23505'?'already':'database_error');return back(save.code==='23505'?'already':'failed');}
