@@ -39,12 +39,13 @@ function fakeDb(){
 }
 test('OAuth API: state replay, PKCE, owner isolation, rotate, throttle, disconnect and erase',async t=>{
  const {db,tables}=fakeDb(),env=k=>({OURA_CLIENT_ID:'mock-client',OURA_CLIENT_SECRET:'mock-client-secret',SUPABASE_SERVICE_ROLE_KEY:'mock-service-key',SUPABASE_URL:'https://mock-db.invalid'})[k];
- const handler=createHandler(()=>db,env);let tokens=0,refreshes=0,apiCalls=0,deny=false;
+ const handler=createHandler(()=>db,env);let tokens=0,refreshes=0,apiCalls=0,deny=false,tokenFailure=false;
  const realFetch=globalThis.fetch;
  globalThis.fetch=async (url,opts)=>{
   const u=new URL(url);
   if(u.pathname==='/oauth/token'){
-   const p=new URLSearchParams(opts.body);assert.equal(p.get('client_secret'),'mock-client-secret');
+   if(tokenFailure)return Response.json({error:'invalid_client',error_description:'Never log raw provider responses'},{status:401});
+   const p=new URLSearchParams(opts.body);assert.equal(opts.headers.Authorization,'Basic '+btoa('mock-client:mock-client-secret'));assert.equal(p.has('client_secret'),false);
    if(p.get('grant_type')==='authorization_code'){assert.equal(p.get('redirect_uri'),'https://rilqlmsojlplbaoxkztc.supabase.co/functions/v1/oura-auth/callback');assert.ok(p.get('code_verifier'));tokens++;}
    else{assert.equal(p.get('refresh_token'),'refresh-'+tokens);refreshes++;tokens++;}
    return Response.json({access_token:'access-'+tokens,refresh_token:'refresh-'+tokens,expires_in:3600,scope:'daily'});
@@ -57,7 +58,7 @@ test('OAuth API: state replay, PKCE, owner isolation, rotate, throttle, disconne
  const request=(path,{jwt='jwt-a',method='GET',body}={})=>handler(new Request(base+path,{method,headers:{...(jwt?{Authorization:'Bearer '+jwt}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}));
  assert.equal((await request('status',{jwt:''})).status,401);
  const start=async()=>new URL((await (await request('start',{method:'POST',body:{}})).json()).url);
- const u=await start();assert.equal(u.searchParams.get('scope'),'daily');assert.equal(u.searchParams.get('code_challenge_method'),'S256');assert.equal(tables.hq2_oura_states.length,1);assert.notEqual(tables.hq2_oura_states[0].state_hash,u.searchParams.get('state'));
+ const u=await start();assert.equal(u.origin,'https://cloud.ouraring.com');assert.equal(u.pathname,'/oauth/authorize');assert.equal(u.searchParams.get('scope'),'daily');assert.equal(u.searchParams.get('code_challenge_method'),'S256');assert.equal(tables.hq2_oura_states.length,1);assert.notEqual(tables.hq2_oura_states[0].state_hash,u.searchParams.get('state'));
  const state=u.searchParams.get('state');let r=await request('callback?state='+state+'&code=fake-code',{jwt:''});assert.match(r.headers.get('Location'),/oura=connected#wellbeing\/sleep/);
  assert.equal(tables.hq2_oura_connections.length,1);assert.ok(!tables.hq2_oura_connections[0].token_encrypted.includes('refresh-1'));
  assert.match((await request('callback?state='+state+'&code=fake-code',{jwt:''})).headers.get('Location'),/oura=expired/);assert.equal(tokens,1);
@@ -73,6 +74,7 @@ test('OAuth API: state replay, PKCE, owner isolation, rotate, throttle, disconne
  assert.equal((await request('erase',{method:'POST',body:{}})).status,200);assert.equal(tables.hq2_oura_daily.length,0);
  const denied=await start();r=await request('callback?state='+denied.searchParams.get('state')+'&error=access_denied',{jwt:''});assert.match(r.headers.get('Location'),/oura=denied/);
  assert.equal(tables.hq2_oura_states.length,0);assert.equal(tables.hq2_oura_connections.length,0);
+ const failed=await start();tokenFailure=true;const logs=[];const warn=console.warn;try{console.warn=(...args)=>logs.push(args.join(' '));r=await request('callback?state='+failed.searchParams.get('state')+'&code=private-fake-code',{jwt:''});}finally{console.warn=warn;}assert.match(r.headers.get('Location'),/oura=failed/);assert.deepEqual(logs,['HQ_OURA_CALLBACK exchange provider_401_invalid_client']);assert.equal(tables.hq2_oura_connections.length,0);
 });
 
 test('Postgres migration: tokens unreadable by clients; imports owner-read-only; existing manual data unchanged',{skip:!process.env.PGLITE_MODULE},async t=>{
