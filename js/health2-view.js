@@ -1,4 +1,4 @@
-import {HEALTH_PAGES,HEALTH_CARDS,healthRoute,recentRange,today,within,newest,average,sleepText,goalSummary,DAILY_FIELDS,cleanDaily,cleanLab,parseLabRows,cleanCare} from './health2-core.js';
+import {HEALTH_PAGES,HEALTH_CARDS,healthRoute,recentRange,today,within,newest,average,sleepText,goalSummary,DAILY_FIELDS,cleanDaily,cleanLab,parseLabRows,cleanCare} from './health2-core.js?v=hq28';
 import {calendarDate,addDays,dateKey,ukCalendarDate} from './dates.js';
 import {createWellbeingGoals} from './wellbeing-goals.js';
 import {createWorkoutLibrary} from './workout-library.js';
@@ -26,7 +26,7 @@ function weekChart(host,rows,key,dateKeyName,title,max,format=String){
  sec.append(chart,p('Last 7 days · missing readings are left blank'));host.append(sec);
 }
 const countLabel=(n,singular,plural=singular+'s')=>n+' '+(n===1?singular:plural);
-const CARD_SUB={sleep:'Rest & recharge',movement:'Moving in ways you enjoy',mind:'How you’re feeling',physical:'Blood tests & health records',care:'Little things for yourself',goals:'Small steps that matter'};
+const CARD_SUB={sleep:'Rest & recharge',movement:'Moving in ways you enjoy',mind:'How you’re feeling',physical:'Blood tests & health records',care:'Little things you want for yourself',goals:'Small steps that matter'};
 export function createHealth2View({root,repository,wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn,signIn}){
  let page='home',active=false,seenSignedIn=false,epoch=0,loading=false,saving=false,modal=null,child=null,records={},failures={};
  const range=()=>recentRange(),daily=()=>records.daily==null?null:within(records.daily,'day',range()),checkins=()=>records.checkins==null?null:within(records.checkins,'checkin_date',range());
@@ -37,7 +37,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
    if(!active||!isSignedIn()||loading||saving||modal?.open||['goals','workouts','weight'].includes(page))return;
    const token=epoch;loading=true;render();
    const r=recentRange(ukCalendarDate(),30);
-   const sources={daily:()=>repository.daily(),labs:()=>repository.labs(),care:()=>repository.care(),checkins:()=>wellbeingRepository.list(r.from,r.to),workouts:()=>workoutRepository.completions(),goals:()=>goalsRepository.list()};
+   const sources={daily:()=>repository.daily(),labs:()=>repository.labs(),care:()=>repository.care(),careGoals:()=>repository.careGoals(),checkins:()=>wellbeingRepository.list(r.from,r.to),workouts:()=>workoutRepository.completions(),goals:()=>goalsRepository.list()};
    const keys=Object.keys(sources),results=await Promise.allSettled(keys.map(k=>sources[k]()));
    if(token!==epoch||!active||!isSignedIn())return;
    keys.forEach((key,i)=>{const res=results[i];if(res.status==='fulfilled'){records[key]=res.value;delete failures[key];}else{records[key]=null;failures[key]=true;}});
@@ -94,14 +94,26 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
      return ()=>{const v=read(form),rows=parseLabRows(v.rows,v);if(ids.length!==rows.length)ids=rows.map(()=>crypto.randomUUID());return rows;};
    },rows=>repository.saveLabs(rows,ids));
  }
- function careEditor(row){
-   const id=row?.id||crypto.randomUUID();
-   dialog(row?'Edit self-care entry':'Record a little moment',form=>{
-     field(form,'Date','day',row?.day||today(),'date',true);
-     const input=field(form,'What did you do for yourself?','title',row?.title,'text',true,160);input.placeholder='A quiet walk, hair care, time in the garden…';
+ function careGoalEditor(row){
+   dialog(row?'Edit something for me':'Add something for me',form=>{
+     const input=field(form,'Something I want to do','title',row?.title,'text',true,160);input.placeholder='Something just for you…';
      field(form,'Notes (optional)','notes',row?.notes,'textarea',false,1000);
-     return ()=>cleanCare(read(form));
-   },values=>repository.saveCare(values,id));
+     return ()=>read(form);
+   },values=>repository.saveCareGoal(values,row?.id));
+ }
+ async function toggleCareGoal(row,control){
+   if(saving||loading||!active){control.checked=!!row.completed;return;}
+   const token=epoch,target=!row.completed;saving=true;control.disabled=true;
+   try{const saved=await repository.completeCareGoal(row.id,target,!!row.completed);
+      if(token!==epoch)return;records.careGoals=records.careGoals.map(x=>x.id===row.id?saved:x);
+   }catch(error){if(token===epoch){control.checked=!!row.completed;root.append(p(error.message+' Refresh to check the saved state.','health2-error'));}}
+   finally{if(token===epoch){saving=false;if(control.checked===target)render();else control.disabled=false;}}
+ }
+ async function removeCareGoal(row){
+   if(saving||loading||!confirm('Remove this item from your personal list?'))return;const token=epoch;saving=true;
+   try{await repository.removeCareGoal(row.id);if(token===epoch){records.careGoals=records.careGoals.filter(x=>x.id!==row.id);render();}}
+   catch(error){if(token===epoch)root.append(p(error.message,'health2-error'));}
+   finally{if(token===epoch)saving=false;}
  }
  async function remove(kind,key,label){
    if(saving||!confirm('Delete '+label+'? This cannot be undone.'))return;
@@ -118,7 +130,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
      case 'movement':{const n=records.workouts&&within(records.workouts,'completed_on',range()).length;val(latest?.steps!=null?Number(latest.steps).toLocaleString('en-GB'):n==null?'—':String(n),latest?.steps!=null?'Steps · '+dayLabel(latest.day):err('workouts')||'Workouts in last 7 days');if(latest?.steps!=null&&n!=null)card.append(p('♡ '+countLabel(n,'workout')+' · last 7 days','health2-heart'));break;}
      case 'mind':{const a=c&&average(c,'mood');val(avgText(a,' / 5'),err('checkins')||'Average mood · last 7 days');if(c)card.append(p('♡ '+countLabel(c.length,'check-in')+' · last 7 days','health2-heart'));break;}
      case 'physical':{const last=records.labs&&newest(records.labs,'tested_on');val(records.labs==null?'—':String(records.labs.length),err('labs')||'Lab results saved');card.append(p(last?'♡ Latest test: '+dayLabel(last.tested_on):'♡ Medichecks test results','health2-heart'));break;}
-     case 'care':{const list=records.care&&within(records.care,'day',range());val(list==null?'—':String(list.length),err('care')||'Moments for yourself · last 7 days');const last=list&&newest(list,'day');if(last)card.append(p('♡ '+last.title,'health2-heart'));break;}
+     case 'care':{const list=records.careGoals,done=list?.filter(x=>x.completed).length||0;val(list==null?'—':done+' of '+list.length,err('careGoals')||'Things complete');if(list?.length)progress(card,Math.round(done/list.length*100),'Personal checklist progress');const next=list?.find(x=>!x.completed);if(next)card.append(p('♡ '+next.title,'health2-heart'));break;}
      case 'goals':val(goals==null?'—':String(goals.count),err('goals')||'Personal goals');if(goals){if(goals.total)progress(card,goals.percent,'Milestones complete');card.append(p('♡ '+goals.done+' of '+goals.total+' milestones','health2-heart'));}break;
    }
  }
@@ -184,11 +196,23 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
        for(const r of rows){const entry=el('article',null,'health2-entry');entry.append(el('h3',r.marker),el('strong',r.result+(r.unit?' '+r.unit:''),'health2-value'));if(r.reference_range)line(entry,'Lab reference range',r.reference_range);if(r.lab_flag)line(entry,'Lab-reported flag',r.lab_flag);if(r.notes)entry.append(p(r.notes,'health2-note'));const actions=el('div',null,'health2-actions');actions.append(button('Edit',()=>labEditor(r)),button('Delete',()=>remove('labs',r.id,'this lab result')));entry.append(actions);details.append(entry);}list.append(details);}
      root.append(list);const oura=panel('Oura Health Panels');oura.append(p('You can upload your lab PDF directly in the Oura app. HQ does not automatically import that PDF or blood test results from Oura.'),link('Oura lab PDF upload instructions','https://support.ouraring.com/hc/en-us/articles/43627485603987-Health-Panels'));root.append(oura,link('View existing weight history',healthRoute('weight')));
    }else if(page==='care'){
-     const sec=panel('Little moments for yourself');sec.append(p('Something you enjoyed, something restful, or simply making time for you. No targets or streaks.'));
-     if(records.care!=null)sec.append(button('Record self-care',()=>careEditor(),'primary'));else sec.append(p(availability('care')||'Loading your moments…'));root.append(sec);
-     const history=panel('Your moments');if(!records.care?.length)history.append(p(availability('care')||'Nothing logged yet. Add something when you want to.'));
-     for(const r of [...(records.care||[])].sort((a,b)=>b.day.localeCompare(a.day))){const entry=el('article',null,'health2-entry');entry.append(el('h3','♡ '+r.title),p(dayLabel(r.day)));if(r.notes)entry.append(p(r.notes,'health2-note'));const a=el('div',null,'health2-actions');a.append(button('Edit',()=>careEditor(r)),button('Delete',()=>remove('care',r.id,'this self-care entry')));entry.append(a);history.append(entry);}
-     root.append(history,link('Plan regular self-care in routines','#routines'),link('Self-care spending plans','#money/selfcare'));
+     const sec=panel('Your personal wishlist'),list=records.careGoals;
+     if(list!=null){
+       const done=list.filter(x=>x.completed).length,top=el('div',null,'care-goal-toolbar');
+       top.append(p(done+' of '+list.length+' complete'),button('+ Add something',()=>careGoalEditor(),'health2-button'));sec.append(top);
+       if(list.length)progress(sec,Math.round(done/list.length*100),'Personal checklist progress');
+       if(!list.length)sec.append(p('Nothing added yet. Make this list entirely yours.'));
+       for(const row of [...list].sort((a,b)=>Number(a.completed)-Number(b.completed))){
+         const entry=el('article',null,'care-goal-row');entry.classList.toggle('is-complete',!!row.completed);
+         const checkWrap=el('label',null,'care-goal-check');const check=el('input');checkWrap.append(check);check.type='checkbox';check.checked=!!row.completed;check.setAttribute('aria-label',(row.completed?'Reopen: ':'Complete: ')+row.title);check.addEventListener('change',()=>void toggleCareGoal(row,check));
+         const copy=el('div',null,'care-goal-copy');copy.append(button(row.title,()=>careGoalEditor(row),'care-goal-title'));if(row.notes)copy.append(p(row.notes,'health2-note'));
+         const del=button('Remove',()=>removeCareGoal(row),'care-goal-remove');del.setAttribute('aria-label','Remove '+row.title);entry.append(checkWrap,copy,del);sec.append(entry);
+       }
+     }else sec.append(p(availability('careGoals')||'Loading your list…'));
+     root.append(sec);
+     if(records.care?.length){const history=el('details',null,'health2-panel');history.append(el('summary','Previous self-care entries'));for(const r of [...records.care].sort((a,b)=>b.day.localeCompare(a.day))){const entry=el('article',null,'health2-entry');entry.append(el('h3','♡ '+r.title),p(dayLabel(r.day)));if(r.notes)entry.append(p(r.notes,'health2-note'));history.append(entry);}root.append(history);}
+     root.append(link('Self-care spending plans','#money/selfcare'));
+
    }
  }
  return {open(next){if(active&&page===next&&seenSignedIn===isSignedIn())return;close();active=true;seenSignedIn=isSignedIn();page=next;render();if(!['goals','workouts','weight'].includes(page))void refresh();},close,refresh,reset:close};
