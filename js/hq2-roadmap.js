@@ -7,6 +7,7 @@ import {currentRoadmapWeek} from './roadmap-week.js';
 import {createProjectRepository} from './project-repository.js';
 import {progress, ordered, projectRoute, projectDashboardRoute} from './project-core.js';
 import {cardStats,scopePhase,scopedRows} from './project-dashboard-core.js';
+import {gardenSubsections,legacyGardenSubsections} from './garden-roadmap-core.js';
 import {createFinance2Repository} from './finance2-repository.js';
 import {accountSummary,DEBTS} from './finance2-core.js';
 import {gbp} from './money-core.js';
@@ -88,28 +89,28 @@ async function projectWorkspace(project) {
  if(error||!data||!['phases','tasks','shopping','records'].every(k=>Array.isArray(data[k])))return null;
  return data;
 }
+function renderGardenSubsections(host,{next,hasSubsections}){
+ for(const {name,stats} of next){
+   // Keep the existing small progress bars and card sizing.
+   bar(host,name,stats.percent+'%',stats.percent);
+   host.lastElementChild.querySelector('.bar-label span').title=name;
+ }
+ if(!next.length)host.append(node('p',hasSubsections?'♡ All subsections complete':'No area milestones yet','metric-caption'));
+}
 async function garden(token){
  const ws=await projectWorkspace('Garden').catch(()=>null);
  if(ws){
    if(!current(token))return;
    const p=cardStats(ws,'all',{kind:'tasks',phase:''}),host=$('garden-summary');host.replaceChildren();
    ring('garden-ring',p.percent,'Garden completion');text('garden-label',p.total?p.completed+' of '+p.total+' complete':'Not started');
-   const phases=ws.phases.filter(x=>!x.archived).map(x=>({phase:x,stats:cardStats(ws,'all',{kind:'tasks',phase:x.id})})).filter(x=>x.stats.total);
-   const selected=phases.filter(x=>/shed|patio|pond/i.test(x.phase.name));
-   for(const {phase,stats} of (selected.length?selected:phases).slice(0,2))bar(host,phase.name,stats.percent+'%',stats.percent);
-   if(!phases.length)host.append(node('p','No area milestones yet','metric-caption'));
+   renderGardenSubsections(host,gardenSubsections(ws));
    return;
  }
  const data=await createProjectRepository(client).load('Garden');
  if(!current(token))return;
  const visibleSections=data.sections.filter(s=>!s.archived),ids=new Set(visibleSections.map(s=>s.id)),p=progress(data.milestones.filter(m=>ids.has(m.section_id))),host=$('garden-summary');host.replaceChildren();
  ring('garden-ring',p.total?p.percent:null,'Garden completion');text('garden-label',p.label);
- const list=ordered(visibleSections).filter(s=>data.milestones.some(m=>m.section_id===s.id));
- const preferred=list.filter(s=>/shed|patio|pond/i.test(s.name));
- for(const s of (preferred.length?preferred:list).slice(0,2)){
-   const q=progress(data.milestones.filter(m=>m.section_id===s.id));bar(host,s.name,q.percent+'%',q.percent);
- }
- if(!list.length)host.append(node('p','No milestones yet','metric-caption'));
+ renderGardenSubsections(host,legacyGardenSubsections(data));
 }
 async function command(token){
  const ws=await projectWorkspace('Home Projects').catch(()=>null);
