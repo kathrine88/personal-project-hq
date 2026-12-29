@@ -7,10 +7,12 @@ const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{...co
 const back=status=>new Response(null,{status:303,headers:{...cors,Location:returnTo+'?oura='+status+'#wellbeing/sleep'}});
 const STATES='hq2_oura_states',CONNS='hq2_oura_connections',DAILY='hq2_oura_daily';
 const safeStatus=row=>({configured:true,connected:!!row,needs_reconnect:!!row?.needs_reconnect,last_sync:row?.last_sync??null});
-class ProviderError extends Error {constructor(status,invalid=false){super('Oura request unsuccessful');this.status=status;this.invalid=invalid;}}
+const oauthErrors=new Set(['invalid_client','invalid_grant','invalid_request','invalid_scope','unauthorized_client','unsupported_grant_type','access_denied','server_error','temporarily_unavailable']);
+class ProviderError extends Error {constructor(status,invalid=false,code='other'){super('Oura request unsuccessful');this.status=status;this.invalid=invalid;this.code=oauthErrors.has(code)?code:'other';}}
+function diagnostic(stage,reason){console.warn('HQ_OURA_CALLBACK '+stage+' '+reason);}
 async function exchange(params,id,secret){
- const res=await fetch('https://api.ouraring.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:new URLSearchParams({...params,client_id:id,client_secret:secret}),signal:AbortSignal.timeout(10000)});
- const body=await res.json().catch(()=>({}));if(!res.ok)throw new ProviderError(res.status,body.error==='invalid_grant');return parseTokens(body);
+ const res=await fetch('https://api.ouraring.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json',Authorization:'Basic '+btoa(id+':'+secret)},body:new URLSearchParams(params),redirect:'error',signal:AbortSignal.timeout(10000)});
+ const body=await res.json().catch(()=>({}));if(!res.ok)throw new ProviderError(res.status,body.error==='invalid_grant',body.error);try{return parseTokens(body);}catch{throw new ProviderError(200,false,'invalid_response');}
 }
 async function collect(endpoint,fields,token,range){
  let next='',rows=[];const seen=new Set();
@@ -28,24 +30,29 @@ async function collect(endpoint,fields,token,range){
 export function createHandler(createClient,env){return async req=>{
  const url=new URL(req.url),path=url.pathname.split('/').filter(Boolean).pop();
  if(req.method==='OPTIONS')return new Response(null,{headers:cors});
- const cid=env('OURA_CLIENT_ID'),secret=env('OURA_CLIENT_SECRET'),serverKey=env('SUPABASE_SERVICE_ROLE_KEY'),dbUrl=env('SUPABASE_URL');
+ const cid=env('OURA_CLIENT_ID')?.trim(),secret=env('OURA_CLIENT_SECRET')?.trim(),serverKey=env('SUPABASE_SERVICE_ROLE_KEY'),dbUrl=env('SUPABASE_URL');
  const configured=!!(cid&&secret&&serverKey&&dbUrl);
  if(path==='health'&&req.method==='GET')return json({deployed:true,configured});
  if(!configured)return path==='callback'?back('unavailable'):json({error:'Oura configuration is not ready.'},503);
  const db=createClient(dbUrl,serverKey,{auth:{persistSession:false,autoRefreshToken:false}});
  const key=await deriveKey(secret,serverKey);
+ let stage='state';
  try{
   if(path==='callback'){
    if(req.method!=='GET')return json({error:'Method not allowed'},405);
    const state=url.searchParams.get('state'),code=url.searchParams.get('code');
    if(!state||!/^[A-Za-z0-9_-]{43}$/.test(state))return back('invalid');
    const {data:s,error}=await db.from(STATES).delete().eq('state_hash',await challenge(state)).gt('expires_at',new Date().toISOString()).select().maybeSingle();
-   if(error||!s)return back('expired');
-   if(url.searchParams.has('error')||!code)return back('denied');
+   if(error||!s){diagnostic('state',error?'database_error':'expired');return back('expired');}
+   if(url.searchParams.has('error')||!code){diagnostic('consent','denied');return back('denied');}
+   stage='decrypt';
    const verifier=await unseal(key,s.owner_id,'state',s.verifier_encrypted);
+   stage='exchange';
    const tokens=await exchange({grant_type:'authorization_code',code,redirect_uri:callback,code_verifier:verifier},cid,secret);
+   stage='save';
    const {error:save}=await db.from(CONNS).insert({owner_id:s.owner_id,token_encrypted:await seal(key,s.owner_id,'token',tokens.value),token_expires_at:tokens.expires});
-   return back(save?'already':'connected');
+   if(save){diagnostic('save',save.code==='23505'?'already':'database_error');return back(save.code==='23505'?'already':'failed');}
+   diagnostic('complete','success');return back('connected');
   }
   const expected=path==='status'?'GET':'POST';
   if(!['status','start','sync','disconnect','erase'].includes(path||'')||req.method!==expected)return json({error:'Not found or method not allowed'},405);
@@ -62,7 +69,7 @@ export function createHandler(createClient,env){return async req=>{
    const state=random(),verifier=random();
    const {error}=await db.from(STATES).upsert({owner_id:owner,state_hash:await challenge(state),verifier_encrypted:await seal(key,owner,'state',verifier),expires_at:new Date(Date.now()+600000).toISOString()},{onConflict:'owner_id'});
    if(error)throw Error('Cannot start');
-   const consent=new URL('https://developer.ouraring.com/authorize');consent.search=new URLSearchParams({response_type:'code',client_id:cid,redirect_uri:callback,scope:'daily',state,code_challenge:await challenge(verifier),code_challenge_method:'S256'}).toString();
+   const consent=new URL('https://cloud.ouraring.com/oauth/authorize');consent.search=new URLSearchParams({response_type:'code',client_id:cid,redirect_uri:callback,scope:'daily',state,code_challenge:await challenge(verifier),code_challenge_method:'S256'}).toString();
    return json({url:consent.toString()});
   }
   if(path==='erase'){
@@ -116,7 +123,8 @@ export function createHandler(createClient,env){return async req=>{
    if(e instanceof ProviderError&&e.status===403)return json({error:'Oura did not grant Daily access, or your membership is unavailable. Check your Oura account.'},403);
    return json({error:'Oura could not sync just now. Your saved readings are safe. Try again later.'},502);
   }finally{await release();}
- }catch{
+ }catch(e){
+  if(path==='callback')diagnostic(stage,e instanceof ProviderError?'provider_'+e.status+'_'+e.code:e?.name==='TimeoutError'?'timeout':'internal_error');
   return path==='callback'?back('failed'):json({error:'Oura could not complete this request. Try again.'},500);
  }
 };}
