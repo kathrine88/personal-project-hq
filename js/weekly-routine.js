@@ -8,6 +8,20 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.te
 const btn=(text,action,cls)=>{const button=el('button',text,cls);button.type='button';button.addEventListener('click',action);return button;};
 const fill=(select,values)=>values.forEach(([k,label])=>{const option=el('option',label);option.value=k;select.append(option);});
 fill(form.elements.weekday,DAYS.map((d,i)=>[i+1,d]));fill(form.elements.period,PERIODS);fill(form.elements.category,CATEGORIES);
+const marks={
+ housework:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+ movement:'M2 12h5l3-9 4 18 3-9h5',
+ selfcare:'M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z',
+ money:'M17 6a5 5 0 0 0-9 3v6q0 3-3 5h13M5 12h9',
+ projects:'M3 21l1-5L17 3l4 4L8 20ZM14 6l4 4',
+ work:'M3 7h18v13H3ZM8 7V4h8v3M3 12q9 4 18 0M12 13v3',
+ other:'M12 2q1 9 10 10-9 1-10 10-1-9-10-10Q11 11 12 2Z'
+};
+function categoryMark(key){
+ const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+ icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+ path.setAttribute('d',marks[key]||marks.other);icon.append(path);return icon;
+}
 function render(){
  host.replaceChildren();if(!owner||loading)return;
  for(const {day,weekday,items} of routineDays(rows)){
@@ -17,18 +31,17 @@ function render(){
   for(const [period,label] of PERIODS){
    const matching=items.filter(x=>x.period===period);if(!matching.length)continue;card.append(el('h3',label,'routine-period'));
    for(const item of matching){
-    const row=el('article',null,'routine-item');row.dataset.category=item.category;
-    const name=btn(item.title,()=>open(item,weekday),'routine-title');name.disabled=busy;
-    row.append(el('span',CATEGORIES.find(([k])=>k===item.category)?.[1]||'Other','routine-category'),name);
-    if(item.notes)row.append(el('p',item.notes,'routine-notes'));
-    const actions=el('div',null,'routine-item-actions'),del=btn('Remove',()=>remove(item));del.disabled=busy;del.setAttribute('aria-label','Remove '+item.title);actions.append(del);row.append(actions);card.append(row);
+    const row=btn(null,()=>open(item,weekday),'routine-item');row.dataset.category=item.category;row.disabled=busy;
+    const type=el('span',CATEGORIES.find(([k])=>k===item.category)?.[1]||'Other','routine-category');
+    row.setAttribute('aria-label',item.title);row.setAttribute('aria-description',type.textContent);type.prepend(categoryMark(item.category));
+    row.append(type,el('span',item.title,'routine-title'));card.append(row);
    }
   }
   host.append(card);
  }
 }
 function open(item,day){
- if(busy||loading||!owner)return;editing=item;form.reset();$('routine-editor-error').textContent='';$('routine-editor-title').textContent=item?'Edit activity':'Add to your routine';
+ if(busy||loading||!owner)return;editing=item;form.reset();$('routine-remove').hidden=!item;$('routine-editor-error').textContent='';$('routine-editor-title').textContent=item?'Edit activity':'Add to your routine';
  Object.assign(form.elements.weekday,{value:item?.weekday||day});form.elements.period.value=item?.period||'morning';form.elements.category.value=item?.category||'other';form.elements.title.value=item?.title||'';form.elements.notes.value=item?.notes||'';editor.showModal();
 }
 async function refresh(){
@@ -39,7 +52,16 @@ async function refresh(){
  finally{if(token===epoch){loading=false;render();}}
 }
 function clearPrivate(){++epoch;owner=null;rows=[];busy=false;loading=false;if(editor.open)editor.close();render();status.textContent='Sign in through Planner to view your routine.';}
-async function remove(item){if(busy||!owner||!confirm('Remove '+item.title+' from your weekly routine?'))return;const token=epoch;busy=true;render();try{await repo.remove('routine',item.id);if(token===epoch){rows=rows.filter(x=>x.id!==item.id);status.textContent='';}}catch(error){if(token===epoch)status.textContent=error.message;}finally{if(token===epoch){busy=false;render();}}}
+$('routine-remove').addEventListener('click',async()=>{
+ const item=editing;
+ if(!item||busy||!owner||!confirm('Remove '+item.title+' from your weekly routine?'))return;
+ const token=epoch,controls=[...form.elements];busy=true;controls.forEach(c=>c.disabled=true);
+ try{
+  await repo.remove('routine',item.id);if(token!==epoch)return;
+  rows=rows.filter(x=>x.id!==item.id);editor.close();status.textContent='';
+ }catch(error){if(token===epoch)$('routine-editor-error').textContent=error.message;}
+ finally{controls.forEach(c=>c.disabled=false);if(token===epoch){busy=false;render();}}
+});
 $('routine-cancel').addEventListener('click',()=>{if(!busy)editor.close();});
 editor.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 form.addEventListener('submit',async e=>{
