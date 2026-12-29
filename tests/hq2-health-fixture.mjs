@@ -44,6 +44,8 @@ table.hq2_health_care=JSON.parse(localStorage.getItem('qa-hq2_health_care')||JSO
 table.hq2_personal_items=JSON.parse(localStorage.getItem('qa-hq2_personal_items')||'[]');
 table.hq_wellbeing_checkins=[{checkin_date:date,mood:4,energy:3,rested:3,sleep_minutes:420,notes:'Synthetic QA check-in'}];
 table.hq_workout_completions=[{id:1,completed_on:date,routine_name:'Gentle walk'}];
+table.hq_weight_logs=JSON.parse(localStorage.getItem('qa-hq_weight_logs')||JSON.stringify(table.hq_weight_logs));
+table.hq_weight_goals=JSON.parse(localStorage.getItem('qa-hq_weight_goals')||'[]');
 table.hq_workout_routines=[];
 let next=4;
 export function createClient(){
@@ -70,7 +72,8 @@ from(name){
   else if(q.op==='insert'){result={id:next++,completed:false,...q.values};rows.push(result);}
   else if(q.op==='delete'){let removed=null;for(let i=rows.length-1;i>=0;i--)if(matches(rows[i]))removed=rows.splice(i,1)[0];result=name==='hq2_personal_items'?removed:null;}
   else if(q.op==='upsert'&&name.startsWith('hq2_health_')){const vals=Array.isArray(q.values)?q.values:[q.values],key=name==='hq2_health_daily'?'day':'id';result=vals.map(v=>{const at=rows.findIndex(r=>r[key]===v[key]);if(at<0)rows.push(v);else rows[at]=v;return v;});if(!Array.isArray(q.values))result=result[0];}
+  else if(q.op==='upsert'&&['hq_weight_logs','hq_weight_goals'].includes(name)){const idx=rows.findIndex(r=>name==='hq_weight_logs'?r.logged_on===q.values.logged_on:true);result={id:rows[idx]?.id??next++,...q.values};if(idx<0)rows.push(result);else rows[idx]=result;}
   else if(q.op==='upsert'){const key=name==='hq_planner_details'?'item_key':name.startsWith('hq2_finance_')?'id':'day';const at=rows.findIndex(x=>name==='hq_project_dashboard_layouts'?x.project===q.values.project&&x.scope===q.values.scope:x[key]===q.values[key]);if(name.startsWith('hq2_finance_')){result={created_at:new Date().toISOString(),version:1,...q.values};if(at<0)rows.push(result);else rows[at]=result;}
   else{if(at<0)rows.push(q.values);else rows[at]=q.values;result=q.values;}}
-  if((name.startsWith('hq2_health_')||name==='hq2_personal_items')&&q.op!=='list')localStorage.setItem('qa-'+name,JSON.stringify(rows));if(name==='hq_project_dashboard_layouts'&&q.op==='upsert')localStorage.setItem('qa-layouts',JSON.stringify(rows));if(name==='hq2_finance_snapshots'&&q.op!=='list')localStorage.setItem('qa-finance-totals',JSON.stringify(rows));if(name==='hq2_finance_items'&&q.op!=='list')localStorage.setItem('qa-finance-items',JSON.stringify(rows));return reply(result).then(ok,bad);
+  if((name.startsWith('hq2_health_')||name==='hq2_personal_items'||name.startsWith('hq_weight_'))&&q.op!=='list')localStorage.setItem('qa-'+name,JSON.stringify(rows));if(name==='hq_project_dashboard_layouts'&&q.op==='upsert')localStorage.setItem('qa-layouts',JSON.stringify(rows));if(name==='hq2_finance_snapshots'&&q.op!=='list')localStorage.setItem('qa-finance-totals',JSON.stringify(rows));if(name==='hq2_finance_items'&&q.op!=='list')localStorage.setItem('qa-finance-items',JSON.stringify(rows));return reply(result).then(ok,bad);
  }};return api;}}}
