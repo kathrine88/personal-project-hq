@@ -37,6 +37,7 @@ table.hq_project_settings=[{project:'Book Nook',archived:true}];
 table.hq2_finance_snapshots=JSON.parse(localStorage.getItem('qa-finance-totals')||'[]');
 table.hq2_finance_items=JSON.parse(localStorage.getItem('qa-finance-items')||'[]');
 
+table.hq2_oura_daily=JSON.parse(localStorage.getItem('qa-hq2_oura_daily')||'[]');
 table.hq2_health_daily=JSON.parse(localStorage.getItem('qa-hq2_health_daily')||JSON.stringify([{day:date,owner_id:owner,source:'oura_manual',sleep_minutes:423,sleep_score:79,readiness_score:81,activity_score:76,steps:5812,resting_hr:61,hrv_ms:45}]));
 table.hq2_health_labs=JSON.parse(localStorage.getItem('qa-hq2_health_labs')||'[]');
 table.hq2_health_care=JSON.parse(localStorage.getItem('qa-hq2_health_care')||JSON.stringify([{id:'old-care',owner_id:owner,day:date,title:'Previously logged moment',notes:'Preserved history'}]));
