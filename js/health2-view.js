@@ -1,3 +1,4 @@
+import {dailyHistoryRows} from './oura-client.js?v=1';
 import {HEALTH_PAGES,HEALTH_CARDS,healthRoute,recentRange,today,within,newest,average,sleepText,goalSummary,DAILY_FIELDS,cleanDaily,cleanLab,parseLabRows,cleanCare} from './health2-core.js?v=hq28';
 import {calendarDate,addDays,dateKey,ukCalendarDate} from './dates.js';
 import {createWellbeingGoals} from './wellbeing-goals.js';
@@ -11,7 +12,7 @@ const fmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'num
 const dayLabel=d=>d?fmt.format(calendarDate(d)):'Not recorded';
 const metric=(v,s='')=>v==null?'—':String(v)+s;
 const avgText=(v,s='')=>v==null?'—':v.toFixed(1)+s;
-const sourceLabel=r=>r.source==='oura_manual'?'Oura · entered manually':'Manual reading';
+const sourceLabel=r=>r.source==='oura'?'Oura · synced automatically':r.source==='oura_manual'?'Oura · entered manually':'Manual reading';
 function line(host,label,value,cls='health2-line'){const row=el('div',null,cls);row.append(el('span',label),el('strong',value));host.append(row);}
 function panel(title){const sec=el('section',null,'health2-panel');sec.append(el('h2',title));return sec;}
 function gridStats(host,stats){const grid=el('div',null,'health2-stats');for(const [label,value,caption] of stats){const box=el('div',null,'health2-stat');box.append(p(label),el('strong',value,'health2-value'));if(caption)box.append(p(caption));grid.append(box);}host.append(grid);}
@@ -28,11 +29,11 @@ function weekChart(host,rows,key,dateKeyName,title,max,format=String){
 const countLabel=(n,singular,plural=singular+'s')=>n+' '+(n===1?singular:plural);
 const CARD_SUB={sleep:'Rest & recharge',movement:'Moving in ways you enjoy',mind:'How you’re feeling',physical:'Blood tests & health records',care:'Little things you want for yourself',goals:'Small steps that matter'};
 export function createHealth2View({root,repository,wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn,signIn}){
- let page='home',active=false,seenSignedIn=false,epoch=0,loading=false,saving=false,modal=null,child=null,records={},failures={};
+ let page='home',active=false,seenSignedIn=false,epoch=0,loading=false,saving=false,modal=null,child=null,records={},failures={},ouraStatus=null,ouraBusy=false,ouraMessage='';
  const range=()=>recentRange(),daily=()=>records.daily==null?null:within(records.daily,'day',range()),checkins=()=>records.checkins==null?null:within(records.checkins,'checkin_date',range());
  function availability(key){return failures[key]?'Unavailable — try again':records[key]==null?'Loading…':null;}
  function dismiss(){if(modal){const old=modal;modal=null;old.close();old.remove();}child?.show(false);child=null;}
- function close(){++epoch;active=false;loading=false;saving=false;dismiss();records={};failures={};root.replaceChildren();}
+ function close(){++epoch;active=false;loading=false;saving=false;dismiss();records={};failures={};ouraStatus=null;ouraBusy=false;ouraMessage='';root.replaceChildren();}
  async function refresh(){
    if(!active||!isSignedIn()||loading||saving||modal?.open||['goals','workouts','weight'].includes(page))return;
    const token=epoch;loading=true;render();
@@ -42,6 +43,49 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
    if(token!==epoch||!active||!isSignedIn())return;
    keys.forEach((key,i)=>{const res=results[i];if(res.status==='fulfilled'){records[key]=res.value;delete failures[key];}else{records[key]=null;failures[key]=true;}});
    loading=false;render();
+   if(['home','sleep','movement'].includes(page))void checkOura(token);
+ }
+ async function checkOura(token){
+   if(!repository.oura||ouraBusy||!active||!isSignedIn())return;
+   ouraBusy=true;
+   try{
+     const status=await repository.oura.status();if(token!==epoch||!active||!isSignedIn())return;
+     ouraStatus=status;updateOuraPanel();
+     if(status.connected&&!status.needs_reconnect){
+       const sync=await repository.oura.sync(true);if(token!==epoch||!active||!isSignedIn())return;
+       ouraStatus={...status,...sync};if(!sync.skipped){const rows=await repository.daily();if(token!==epoch||!active||!isSignedIn())return;records.daily=rows;ouraMessage=sync.days?'Readings updated.':'No new readings yet. Sync your ring in the Oura app first.';}
+     }
+   }catch(e){if(token===epoch)ouraMessage=e.message||'Oura is temporarily unavailable.';}
+   finally{if(token===epoch){ouraBusy=false;if(active&&!modal?.open&&!saving){if(ouraStatus?.days)render();else updateOuraPanel();}}}
+ }
+ async function ouraAction(action){
+   if(ouraBusy||!active||!isSignedIn())return;
+   if(action==='disconnect'&&!confirm('Disconnect Oura from HQ? Saved readings will remain. You can revoke access in Oura separately.'))return;
+   if(action==='erase'&&!confirm('Delete all Oura-imported readings from HQ? Your manual entries will remain.'))return;
+   const token=epoch;ouraBusy=true;ouraMessage='';render();
+   try{
+     if(action==='start'){const url=await repository.oura.start();if(token===epoch&&active&&isSignedIn())location.assign(url);return;}
+     if(action==='sync'){const result=await repository.oura.sync();if(token!==epoch)return;ouraStatus={...ouraStatus,...result};ouraMessage=result.skipped?'Sync was requested recently. Try again shortly.':result.days?'Oura readings updated.':'No readings returned yet. Open Oura to sync your ring.';}
+     if(action==='disconnect'){await repository.oura.disconnect();ouraMessage='Disconnected from HQ. For full revocation, remove HQ in your Oura account.';}
+     if(action==='erase'){await repository.oura.erase();ouraMessage='Imported readings removed. Manual entries are unchanged.';}
+     if(token===epoch&&isSignedIn()){const [status,rows]=await Promise.all([repository.oura.status(),repository.daily()]);if(token===epoch){ouraStatus=status;records.daily=rows;}}
+   }catch(e){if(token===epoch){ouraMessage=e.message||'Oura is unavailable.';try{const status=await repository.oura.status();if(token===epoch)ouraStatus=status;}catch{}}}
+   finally{if(token===epoch){ouraBusy=false;if(active&&!modal?.open&&!saving)render();}}
+ }
+ function updateOuraPanel(){const old=root.querySelector('.health2-oura-panel');if(old)old.replaceWith(ouraPanel());}
+ function ouraPanel(){
+   const sec=panel('Oura ring'),status=ouraStatus,actions=el('div',null,'health2-actions');sec.classList.add('health2-oura-panel');
+   const msg=new URLSearchParams(location.search).get('oura');
+   if(msg){const messages={connected:'Oura authorised. Checking for your first readings…',denied:'Oura access was declined.',expired:'The connection request expired. Please try again.',invalid:'The connection request was invalid. Please try again.',failed:'Oura could not complete authorisation. Please try again.',already:'A connection already exists.',unavailable:'Oura setup is not available yet.'};if(messages[msg])ouraMessage=messages[msg];const url=new URL(location.href);url.searchParams.delete('oura');history.replaceState(null,'',url);}
+   sec.append(p(status?.connected?(status.needs_reconnect?'Reconnect required':'Connected · read-only'):status?'Not connected':ouraBusy?'Checking connection…':'Connection status unavailable'));
+   if(status?.last_sync)sec.append(p('Last synced: '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(new Date(status.last_sync))));
+   if(status?.connected){if(!status.needs_reconnect)actions.append(button('Sync now',()=>ouraAction('sync'),'primary'));actions.append(button('Disconnect',()=>ouraAction('disconnect')));}
+   else if(status){actions.append(button('Connect my Oura ring',()=>ouraAction('start'),'primary'));if(records.daily?.some(x=>x.oura))actions.append(button('Remove imported readings',()=>ouraAction('erase')));}
+   else actions.append(button('Check connection',()=>checkOura(epoch)));
+   for(const b of actions.children)b.disabled=ouraBusy;
+   sec.append(actions,p('Automatic refresh when you open HQ (up to once an hour). Open the Oura app first to upload your ring readings. Manual entries stay separate.'));
+   if(ouraMessage){const statusText=p(ouraMessage);statusText.setAttribute('role','status');sec.append(statusText);}
+   sec.append(link('Manage sharing in Oura','https://cloud.ouraring.com/'));return sec;
  }
  function dialog(title,build,onSave){
    if(modal||saving||!active||!isSignedIn())return;
@@ -66,7 +110,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
        const inp=field(form,display,key,row?.[key],'number');inp.min=min;inp.max=max;inp.step=1;numFields[key]=inp;
      }
      form.firstChild.after(p('All metrics are optional. Enter only the readings you have.'));
-     function fill(){if(row)return;const existing=records.daily?.find(x=>x.day===readDate.value);source.value=existing?.source||'oura_manual';for(const [k,input] of Object.entries(numFields))input.value=existing?.[k]??'';}
+     function fill(){if(row)return;const existing=records.daily?.find(x=>x.day===readDate.value)?.manual;source.value=existing?.source||'oura_manual';for(const [k,input] of Object.entries(numFields))input.value=existing?.[k]??'';}
      if(!row){readDate.addEventListener('change',fill);fill();}
      return ()=>cleanDaily(read(form));
    },values=>repository.saveDaily(values));
@@ -136,12 +180,12 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
  }
  function dailyHistory(host,kind){
    const sec=panel('Daily readings');if(availability('daily'))sec.append(p(availability('daily')));else if(!records.daily.length)sec.append(p('Record your first reading when you’re ready.'));
-   for(const r of [...(records.daily||[])].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,30)){
+   for(const r of dailyHistoryRows(records.daily||[]).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,60)){
      const item=el('article',null,'health2-entry'),keys=kind==='movement'?['activity_score','steps']:['sleep_minutes','sleep_score','readiness_score','resting_hr','hrv_ms'];
      item.append(el('h3',dayLabel(r.day)),p(sourceLabel(r)));
-     for(const key of keys)if(r[key]!=null)line(item,DAILY_FIELDS[key][0],key==='sleep_minutes'?sleepText(r[key]):metric(r[key],key==='resting_hr'?' bpm':key==='hrv_ms'?' ms':key.endsWith('_score')?' / 100':''));
-     const actions=el('div',null,'health2-actions');actions.append(button('Edit',()=>editDaily(r)),button('Delete',()=>remove('daily',r.day,'this daily reading')));item.append(actions);sec.append(item);}
-   if((records.daily||[]).length>30)sec.append(p('Showing the 30 most recent readings. To edit an older date, choose it using Record daily reading.'));
+     for(const key of keys)if(r[key]!=null)line(item,r.source==='oura'&&key==='resting_hr'?'Lowest sleeping heart rate':r.source==='oura'&&key==='sleep_minutes'?'Main sleep time':DAILY_FIELDS[key][0],key==='sleep_minutes'?sleepText(r[key]):metric(r[key],key==='resting_hr'?' bpm':key==='hrv_ms'?' ms':key.endsWith('_score')?' / 100':''));
+     if(r.source!=='oura'){const actions=el('div',null,'health2-actions');actions.append(button('Edit',()=>editDaily(r)),button('Delete',()=>remove('daily',r.day,'this daily reading')));item.append(actions);}sec.append(item);}
+   if((records.daily||[]).length>30)sec.append(p('Showing recent readings. To edit an older manual date, choose it using Record daily reading.'));
    host.append(sec);
  }
  function render(){
@@ -162,11 +206,11 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
    if(page==='home'){
      const grid=el('div',null,'hq2-project-grid health2-grid');
      for(const key of HEALTH_CARDS){const card=link('',healthRoute(key),'hq2-project-card health2-card');card.append(el('h2',HEALTH_PAGES[key]),p(CARD_SUB[key]));cardContent(card,key);grid.append(card);}
-     root.append(grid,link('Previous health workspace and records','#project/Health%20%26%20Fitness/details'));
+     root.append(grid,ouraPanel(),link('Previous health workspace and records','#project/Health%20%26%20Fitness/details'));
    }else if(page==='sleep'||page==='movement'){
      const d=daily(),s=d&&average(d,'sleep_minutes'),sec=panel(page==='sleep'?'Recent rest & recovery':'Recent movement');
      if(page==='sleep'){
-       gridStats(sec,[['Average sleep',sleepText(s),'Last 7 days'],['Readiness',metric(d&&newest(d.filter(r=>r.readiness_score!=null),'day')?.readiness_score,' / 100'),'Latest in last 7 days'],['Sleep score',metric(d&&newest(d.filter(r=>r.sleep_score!=null),'day')?.sleep_score,' / 100'),'Latest in last 7 days']]);
+       gridStats(sec,[['Average sleep',sleepText(s),'Last 7 days'],['Readiness',metric(d&&newest(d.filter(r=>r.readiness_score!=null),'day')?.readiness_score,' / 100'),'Latest in last 7 days'],['Sleep score',metric(d&&newest(d.filter(r=>r.sleep_score!=null),'day')?.sleep_score,' / 100'),'Latest in last 7 days'],['HRV',metric(d&&newest(d.filter(r=>r.hrv_ms!=null),'day')?.hrv_ms,' ms'),'Latest in last 7 days'],['Heart rate',metric(d&&newest(d.filter(r=>r.resting_hr!=null),'day')?.resting_hr,' bpm'),'Resting / lowest sleeping rate']]);
        const old=checkins();if(old?.length)sec.append(p('Planner check-in average sleep: '+sleepText(average(old,'sleep_minutes'))+' · last 7 days (separate from ring readings).'));
      }else{
        const w=records.workouts&&within(records.workouts,'completed_on',range());
@@ -176,8 +220,9 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
      if(records.daily!==null&&records.daily!==undefined)sec.append(button('Record daily reading',()=>editDaily(),'primary'));else sec.append(p(availability('daily')||'Loading readings…'));
      root.append(sec);
      if(d)weekChart(root,d,page==='sleep'?'sleep_score':'steps','day',page==='sleep'?'Sleep score':'Steps',page==='sleep'?100:Math.max(1,...d.map(r=>r.steps||0)));
-     const integration=panel('Oura ring');integration.append(p('Not connected · manual entries only'),p('Record sleep, readiness, movement and recovery from your Oura app. Automatic sync needs a registered Oura application and your permission. No credentials or tokens are stored in HQ’s browser.'),link('Oura data & sharing options','https://support.ouraring.com/hc/en-us/articles/360025441594-Export-Share-Your-Oura-Data'));
-     root.append(integration);dailyHistory(root,page);
+     const month=records.daily&&within(records.daily,'day',recentRange(ukCalendarDate(),30));
+     if(month?.length){const trends=panel('Last 30 days');if(page==='sleep')gridStats(trends,[['Average sleep',sleepText(average(month,'sleep_minutes')),'Recorded days'],['Average readiness',avgText(average(month,'readiness_score'),' / 100'),'Recorded days'],['Average HRV',avgText(average(month,'hrv_ms'),' ms'),'Recorded days']]);else gridStats(trends,[['Average daily steps',average(month,'steps')==null?'—':Math.round(average(month,'steps')).toLocaleString('en-GB'),'Recorded days'],['Average activity',avgText(average(month,'activity_score'),' / 100'),'Recorded days']]);root.append(trends);}
+     root.append(ouraPanel());dailyHistory(root,page);
    }else if(page==='mind'){
      const c=checkins(),sec=panel('How you’ve been feeling');
      gridStats(sec,[['Mood',avgText(c&&average(c,'mood'),' / 5'),'Last 7 days'],['Energy',avgText(c&&average(c,'energy'),' / 5'),'Last 7 days'],['Restfulness',avgText(c&&average(c,'rested'),' / 5'),'Last 7 days']]);
