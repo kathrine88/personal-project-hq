@@ -10,3 +10,7 @@ verify_jwt = false
 # OAuth callback is public. Connection and data routes validate the HQ user.
 [functions.google-health-auth]
 verify_jwt = false
+
+# Oura OAuth callback is public; all account routes validate the HQ bearer token.
+[functions.oura-auth]
+verify_jwt = false
