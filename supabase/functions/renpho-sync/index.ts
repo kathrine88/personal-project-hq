@@ -18,7 +18,7 @@ Deno.serve(async(req)=>{
    const {data:connection,error}=await db.from('hq2_renpho_connections').select('owner_id').eq('token_hash',await hash(token)).maybeSingle();
    if(error)return json({error:'Sync unavailable'},503);
    if(!connection)return json({error:'Unauthorized'},401);
-   let row;try{row=normalize(body);}catch{return json({error:'Invalid reading or date. Check shortcut settings.'},400);}
+   let row;try{row=normalize(body);}catch(e){return json({error:e instanceof Error?e.message:'Invalid reading or date.'},400);}
    const {error:writeError}=await db.from('hq2_renpho_readings').upsert({owner_id:connection.owner_id,...row},{onConflict:'owner_id,metric,measured_at'});
    if(writeError)return json({error:'Could not save reading'},503);
    return json({ok:true});
