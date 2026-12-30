@@ -1,7 +1,21 @@
 export const START='2026-12-30';
+const clean=s=>s.normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').trim();
 export function normalize(input,now=Date.now()){
-  const {metric,value,unit,measured_at,source}=input;
-  if(!['weight','body_fat','bmi','lean_mass'].includes(metric)||typeof source!=='string'||!/^renpho(?: health)?$/i.test(source.trim()))throw Error('Unsupported metric or source. Use RENPHO Health.');
+  // iOS keyboard and Shortcut dictionary fields can contain invisible whitespace.
+  const fields=Object.create(null);
+  for(const [key,entry] of Object.entries(input)){
+    const k=clean(key).toLowerCase();
+    if(!['metric','value','unit','measured_at','source'].includes(k))continue;
+    if(Object.hasOwn(fields,k))throw Error('Duplicate field. Keep only one of each request field.');
+    fields[k]=entry;
+  }
+  for(const k of ['metric','value','unit','measured_at','source'])if(!Object.hasOwn(fields,k))throw Error('Missing '+k+' field. Retype its key in the JSON body.');
+  const {value,measured_at}=fields;
+  const metric=typeof fields.metric==='string'?clean(fields.metric).toLowerCase():'';
+  const source=typeof fields.source==='string'?clean(fields.source).replace(/\s+/g,' ').toLowerCase():'';
+  const unit=typeof fields.unit==='string'?clean(fields.unit).toLowerCase():'';
+  if(!['weight','body_fat','bmi','lean_mass'].includes(metric))throw Error('Metric must be text: weight, body_fat, bmi or lean_mass. Retype the metric value.');
+  if(!['renpho','renpho health'].includes(source))throw Error('Source must be text: RENPHO Health. Retype the source value.');
   // Shortcuts can serialize a numeric Magic Variable as text, optionally with its unit.
   let v=value;
   if(typeof v==='string'){

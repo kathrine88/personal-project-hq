@@ -16,3 +16,12 @@ test('Shortcuts numeric text and alternative ISO format',()=>{
   assert.throws(()=>normalize({...sample,value:'70 lb'},now),/selected unit/);
   assert.throws(()=>normalize({...sample,measured_at:'30\/12\/2026'},now),/ISO 8601/);
 });
+
+test('normalizes hidden whitespace on shortcut keys and text while preserving allowlist',()=>{
+  assert.equal(normalize({'metric\u200b':' Weight ','source ':'RENPHO\u00a0Health',unit:' kg ',value:70,measured_at:sample.measured_at},now).value,154.3236);
+  assert.throws(()=>normalize({...sample,source:'Oura'},now),/Source must/);
+  assert.throws(()=>normalize({...sample,metric:['weight']},now),/Metric must/);
+  assert.throws(()=>normalize({...sample,'metric ':'weight'},now),/Duplicate field/);
+  const {source,...missing}=sample;
+  assert.throws(()=>normalize(missing,now),/Missing source/);
+});
