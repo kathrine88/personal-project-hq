@@ -27,7 +27,6 @@ function weekChart(host,rows,key,dateKeyName,title,max,format=String){
  sec.append(chart,p('Last 7 days · missing readings are left blank'));host.append(sec);
 }
 const countLabel=(n,singular,plural=singular+'s')=>n+' '+(n===1?singular:plural);
-const CARD_SUB={sleep:'Rest & recharge',movement:'Moving in ways you enjoy',mind:'How you’re feeling',physical:'Blood tests & health records',care:'Little things you want for yourself',goals:'Small steps that matter',weight:'Weigh-ins & your personal goal'};
 export function createHealth2View({root,repository,wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn,signIn}){
  let page='home',active=false,seenSignedIn=false,epoch=0,loading=false,saving=false,modal=null,child=null,records={},failures={},ouraStatus=null,ouraBusy=false,ouraMessage='';
  const range=()=>recentRange(),daily=()=>records.daily==null?null:within(records.daily,'day',range()),checkins=()=>records.checkins==null?null:within(records.checkins,'checkin_date',range());
@@ -192,7 +191,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
  function render(){
    child?.show(false);child=null;root.replaceChildren();
    const nav=link(page==='home'?'Your roadmap':'Health & wellbeing',page==='home'?'./master-roadmap.html':healthRoute(),'hq2-project-back');
-   const header=el('header',null,'hq2-project-hero');header.append(el('h1',HEALTH_PAGES[page]));
+   const header=el('header',null,'hq2-project-hero'+(page==='home'?' health2-home-hero':''));header.append(el('h1',HEALTH_PAGES[page]));
    if(page==='home')header.append(p('A year of looking after yourself.','health2-hero-text'));
    root.append(nav,header);
    if(!isSignedIn()){const sec=panel('Your private space');sec.append(p('Sign in to see your saved health records.'),button('Sign in',signIn,'primary'));root.append(sec);return;}
@@ -202,12 +201,12 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
      child=page==='goals'?createWellbeingGoals(opts):page==='workouts'?createWorkoutLibrary(opts):createWeightTracker(opts);
      child.back.hidden=true;child.show(true);const duplicate=sec.querySelector('h2');if(duplicate)duplicate.hidden=true;return;
    }
-   const tools=el('div',null,'hq2-dashboard-tools');tools.append(button(loading?'Loading…':'Refresh',refresh));tools.firstChild.disabled=loading;root.append(tools);
+   const tools=el('div',null,'hq2-dashboard-tools');tools.append(button(loading?'Loading…':'Refresh',refresh));tools.firstChild.disabled=loading;if(page!=='home')root.append(tools);
    if(Object.keys(failures).length){const message=p('Some records are unavailable. Refresh to try again; existing data is safe.','health2-error');message.setAttribute('role','status');root.append(message);}
    if(page==='home'){
      const grid=el('div',null,'hq2-project-grid health2-grid');
-     for(const key of HEALTH_CARDS){const card=link('',healthRoute(key),'hq2-project-card health2-card');card.append(el('h2',HEALTH_PAGES[key]),p(CARD_SUB[key]));cardContent(card,key);grid.append(card);}
-     root.append(grid,ouraPanel(),link('Previous health workspace and records','#project/Health%20%26%20Fitness/details'));
+     for(const key of HEALTH_CARDS){const card=link('',healthRoute(key),'hq2-project-card health2-card');card.append(el('h2',HEALTH_PAGES[key]));cardContent(card,key);grid.append(card);}
+     root.append(grid,ouraPanel(),link('Previous health workspace and records','#project/Health%20%26%20Fitness/details'),tools);
    }else if(page==='sleep'||page==='movement'){
      const d=daily(),s=d&&average(d,'sleep_minutes'),sec=panel(page==='sleep'?'Recent rest & recovery':'Recent movement');
      if(page==='sleep'){

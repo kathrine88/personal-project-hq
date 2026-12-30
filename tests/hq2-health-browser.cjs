@@ -24,6 +24,10 @@ const root=path.resolve(__dirname,'..');
  for(const width of [320,390,430,768]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
  await page.setViewportSize({width:390,height:844});
  await card('Weight & progress').getByText('156 lb',{exact:true}).waitFor();
+ const weightCardBounds=await card('Weight & progress').boundingBox();
+ assert.ok(weightCardBounds.y+weightCardBounds.height<=844, 'Weight card should be visible without scrolling at 390 × 844: '+JSON.stringify(weightCardBounds));
+ assert.ok((await h.getByRole('button',{name:'Refresh',exact:true}).boundingBox()).y>weightCardBounds.y+weightCardBounds.height);
+ await page.screenshot({path:'/tmp/hq-health-compact.png'});
  await card('Weight & progress').click();
  const weight=h.locator('.weight-tracker');
  await weight.getByText('156 lb',{exact:true}).first().waitFor();
