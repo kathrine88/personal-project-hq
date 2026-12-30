@@ -3,7 +3,8 @@ import {HEALTH_PAGES,HEALTH_CARDS,healthRoute,recentRange,today,within,newest,av
 import {calendarDate,addDays,dateKey,ukCalendarDate} from './dates.js';
 import {createWellbeingGoals} from './wellbeing-goals.js';
 import {createWorkoutLibrary} from './workout-library.js';
-import {createWeightTracker,weightSummary,formatWeight} from './weight-tracker.js?v=hq32';
+import {createWeightTracker,weightSummary,formatWeight} from './weight-tracker.js?v=hq34';
+import {mergeWeight} from './renpho.js?v=hq34';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const p=(text,cls='health2-small')=>el('p',text,cls);
 function link(text,href,cls='health2-link'){const a=el('a',text,cls);a.href=href;return a;}
@@ -27,7 +28,7 @@ function weekChart(host,rows,key,dateKeyName,title,max,format=String){
  sec.append(chart,p('Last 7 days · missing readings are left blank'));host.append(sec);
 }
 const countLabel=(n,singular,plural=singular+'s')=>n+' '+(n===1?singular:plural);
-export function createHealth2View({root,repository,wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn,signIn}){
+export function createHealth2View({root,repository,renpho,wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn,signIn}){
  let page='home',active=false,seenSignedIn=false,epoch=0,loading=false,saving=false,modal=null,child=null,records={},failures={},ouraStatus=null,ouraBusy=false,ouraMessage='';
  const range=()=>recentRange(),daily=()=>records.daily==null?null:within(records.daily,'day',range()),checkins=()=>records.checkins==null?null:within(records.checkins,'checkin_date',range());
  function availability(key){return failures[key]?'Unavailable — try again':records[key]==null?'Loading…':null;}
@@ -37,7 +38,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
    if(!active||!isSignedIn()||loading||saving||modal?.open||['goals','workouts','weight'].includes(page))return;
    const token=epoch;loading=true;render();
    const r=recentRange(ukCalendarDate(),30);
-   const sources={daily:()=>repository.daily(),labs:()=>repository.labs(),care:()=>repository.care(),careGoals:()=>repository.careGoals(),checkins:()=>wellbeingRepository.list(r.from,r.to),workouts:()=>workoutRepository.completions(),goals:()=>goalsRepository.list(),...(page==='home'?{weights:()=>weightRepository.list(),weightGoal:()=>weightRepository.goal()}:{})};
+   const sources={daily:()=>repository.daily(),labs:()=>repository.labs(),care:()=>repository.care(),careGoals:()=>repository.careGoals(),checkins:()=>wellbeingRepository.list(r.from,r.to),workouts:()=>workoutRepository.completions(),goals:()=>goalsRepository.list(),...(page==='home'?{weights:async()=>mergeWeight(await weightRepository.list(),await renpho?.list().catch(()=>[])||[]),weightGoal:()=>weightRepository.goal()}:{})};
    const keys=Object.keys(sources),results=await Promise.allSettled(keys.map(k=>sources[k]()));
    if(token!==epoch||!active||!isSignedIn())return;
    keys.forEach((key,i)=>{const res=results[i];if(res.status==='fulfilled'){records[key]=res.value;delete failures[key];}else{records[key]=null;failures[key]=true;}});
@@ -197,7 +198,7 @@ export function createHealth2View({root,repository,wellbeingRepository,workoutRe
    if(!isSignedIn()){const sec=panel('Your private space');sec.append(p('Sign in to see your saved health records.'),button('Sign in',signIn,'primary'));root.append(sec);return;}
    if(['goals','workouts','weight'].includes(page)){
      const sec=el('section',null,'health2-existing '+(page==='weight'?'weight-tracker':'workout-library'));root.append(sec);
-     const opts={host:sec,isSignedIn,repository:page==='goals'?goalsRepository:page==='workouts'?workoutRepository:weightRepository,onChange:()=>{}};
+     const opts={host:sec,isSignedIn,renpho:page==='weight'?renpho:null,repository:page==='goals'?goalsRepository:page==='workouts'?workoutRepository:weightRepository,onChange:()=>{}};
      child=page==='goals'?createWellbeingGoals(opts):page==='workouts'?createWorkoutLibrary(opts):createWeightTracker(opts);
      child.back.hidden=true;child.show(true);const duplicate=sec.querySelector('h2');if(duplicate)duplicate.hidden=true;return;
    }

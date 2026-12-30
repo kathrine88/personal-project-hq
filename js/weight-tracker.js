@@ -1,3 +1,4 @@
+import {mergeWeight,mountRenpho} from './renpho.js?v=hq34';
 export const formatWeight=n=>Number(n).toLocaleString('en-GB',{maximumFractionDigits:1})+' lb';
 export function weightSummary(entries,goal=null){
  const ordered=[...entries].filter(r=>r.pounds!=null&&Number.isFinite(Number(r.pounds))).sort((a,b)=>a.logged_on.localeCompare(b.logged_on));
@@ -8,7 +9,7 @@ export function weightSummary(entries,goal=null){
  const change=delta<0?formatWeight(-delta)+' lost':delta>0?formatWeight(delta)+' gained':formatWeight(0);
  return {start,latest,delta,change,remaining,target};
 }
-export function createWeightTracker({host,repository,isSignedIn,onChange}){
+export function createWeightTracker({host,repository,isSignedIn,onChange,renpho}){
   const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
   const back=el('button','wellness-back','← Health & Wellbeing');back.type='button';
   const title=el('h2','','Weight & measurements');
@@ -27,7 +28,8 @@ export function createWeightTracker({host,repository,isSignedIn,onChange}){
   const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
   const fmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
   const dateLabel=s=>fmt.format(new Date(s+'T12:00:00'));
-  let visible=false,token=0,entries=[],goal=null;
+  let visible=false,token=0,entries=[],goal=null,renphoPanel=null,renphoHost=null;
+  if(renpho){renphoHost=el('div');host.insertBefore(renphoHost,history);}
   function draw(){
     for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.period===period));
     goalProgress.replaceChildren();
@@ -64,11 +66,11 @@ export function createWeightTracker({host,repository,isSignedIn,onChange}){
   async function refresh(){
     if(!visible)return;const current=++token;status.textContent='Loading your weigh-ins…';
     if(!isSignedIn()){status.textContent='Sign in to record your weight.';return;}
-    try{const [logs,savedGoal]=await Promise.all([repository.list(),repository.goal()]);if(current!==token)return;entries=logs;goal=savedGoal===null?null:Number(savedGoal);goalInput.value=goal??'';status.textContent=entries.length+' weigh-in'+(entries.length===1?'':'s')+' recorded';draw();history.replaceChildren(el('h3','','Weigh-in history'));for(const row of entries){const item=el('div','weight-history-item');item.append(el('span','',dateLabel(row.logged_on)),el('strong','',row.pounds+' lb'));const edit=el('button','','Edit'),del=el('button','','Delete');edit.type=del.type='button';edit.addEventListener('click',()=>{date.value=row.logged_on;pounds.value=row.pounds;pounds.focus();status.textContent='Editing '+dateLabel(row.logged_on)+'. Saving replaces the entry for this date.';});del.addEventListener('click',async()=>{if(!confirm('Delete weigh-in for '+dateLabel(row.logged_on)+'?'))return;try{await repository.remove(row.id);await refresh();onChange?.();}catch(e){status.textContent=e.message;}});item.append(edit,del);history.append(item);}}
+    try{const [logs,savedGoal,imported]=await Promise.all([repository.list(),repository.goal(),renpho?renpho.list().catch(()=>[]):[]]);if(current!==token)return;entries=mergeWeight(logs,imported);goal=savedGoal===null?null:Number(savedGoal);goalInput.value=goal??'';status.textContent=entries.length+' weigh-in'+(entries.length===1?'':'s')+' recorded';draw();history.replaceChildren(el('h3','','Weigh-in history'));for(const row of entries){const item=el('div','weight-history-item');item.append(el('span','',dateLabel(row.logged_on)),el('strong','',row.pounds+' lb'));if(row.source==='renpho'){item.append(el('small','','Renpho'));history.append(item);continue;}const edit=el('button','','Edit'),del=el('button','','Delete');edit.type=del.type='button';edit.addEventListener('click',()=>{date.value=row.logged_on;pounds.value=row.pounds;pounds.focus();status.textContent='Editing '+dateLabel(row.logged_on)+'. Saving replaces the entry for this date.';});del.addEventListener('click',async()=>{if(!confirm('Delete weigh-in for '+dateLabel(row.logged_on)+'?'))return;try{await repository.remove(row.id);await refresh();onChange?.();}catch(e){status.textContent=e.message;}});item.append(edit,del);history.append(item);}}
     catch(e){if(current===token)status.textContent='Could not load weigh-ins: '+e.message;}
   }
   goalForm.addEventListener('submit',async e=>{e.preventDefault();if(!isSignedIn()||!goalInput.value)return;goalSave.disabled=true;goalStatus.textContent='Saving goal…';try{await repository.saveGoal(Number(goalInput.value));goal=Number(goalInput.value);goalStatus.textContent='Goal saved';draw();onChange?.();}catch(error){goalStatus.textContent=error.message;}finally{goalSave.disabled=false;}});
   form.addEventListener('submit',async e=>{e.preventDefault();if(!isSignedIn())return;save.disabled=true;status.textContent='Saving…';try{await repository.save(date.value,Number(pounds.value));pounds.value='';await refresh();onChange?.();}catch(error){status.textContent=error.message;}finally{save.disabled=false;}});
-  function show(value){visible=value;host.hidden=!value;if(value){date.max=today();date.value=today();void refresh();}}
+  function show(value){visible=value;host.hidden=!value;if(value){date.max=today();date.value=today();void refresh();if(renphoHost&&!renphoPanel)renphoPanel=mountRenpho({host:renphoHost,repository:renpho,onRefresh:refresh});}else if(renphoPanel){renphoPanel.close();renphoPanel=null;renphoHost.replaceChildren();}}
   return {show,back,refresh};
 }

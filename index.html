@@ -1014,7 +1014,8 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   import { readFinanceRoute } from "./js/finance2-core.js";
   import { readHealthRoute } from "./js/health2-core.js?v=hq28";
   import { createHealth2Repository } from "./js/health2-repository.js?v=hq30";
-  import { createHealth2View } from "./js/health2-view.js?v=hq33-compact";
+  import { createHealth2View } from "./js/health2-view.js?v=hq34-renpho";
+   import { createRenphoRepository } from "./js/renpho.js?v=hq34";
   import { createMoneyView } from "./js/money-view.js?v=phase3";
   import { createMealRepository } from "./js/meal-repository.js?v=20261026-meals";
   import { createMealPlanner } from "./js/meal-planner.js?v=20261026-tableheader";
@@ -1312,7 +1313,7 @@ dialog.task-editor .editor-actions button{padding:8px 11px!important}
   const finance2=createFinance2View({root:$('finance2View'),repository:createFinance2Repository(supabase),isSignedIn:()=>signedIn,signIn});
   window.addEventListener('pageshow',()=>{if(readFinanceRoute(location.hash))void finance2.refresh();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&readFinanceRoute(location.hash))void finance2.refresh();});
-  const health2=createHealth2View({root:$("health2View"),repository:createHealth2Repository(supabase),wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn:()=>signedIn,signIn});
+  const health2=createHealth2View({root:$("health2View"),repository:createHealth2Repository(supabase),renpho:createRenphoRepository(supabase),wellbeingRepository,workoutRepository,goalsRepository,weightRepository,isSignedIn:()=>signedIn,signIn});
   window.addEventListener('pageshow',()=>{if(readHealthRoute(location.hash))void health2.refresh();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&readHealthRoute(location.hash))void health2.refresh();});
   const moneyView = createMoneyView({root:$("moneyView"),editor:$("moneyEditor"),repository:moneyRepository,client:supabase,isSignedIn:() => signedIn,signIn});
